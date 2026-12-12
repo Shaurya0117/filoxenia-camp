@@ -1,0 +1,286 @@
+/* Type Garden — scoped botanical canvas studio */
+
+.tg-section {
+  position: relative;
+  width: 100%;
+  margin-top: 2rem;
+}
+
+#tg-app {
+  position: relative;
+  width: 100%;
+  height: min(76vh, 660px);
+  min-height: 520px;
+  border-radius: 28px;
+  overflow: hidden;
+  overscroll-behavior: none;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 28px 64px -24px rgba(10, 12, 20, 0.45);
+  transition: background-color 350ms ease, height 200ms ease;
+  cursor: text;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html[data-touch="true"] #tg-app {
+  touch-action: none;
+}
+
+.tg-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.tg-hidden-input {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: 16px;
+  line-height: 1;
+  outline: none;
+  pointer-events: none;
+}
+
+/* Chrome — Top Left */
+.tg-brand {
+  position: absolute;
+  top: 22px;
+  left: 24px;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.tg-title {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  transition: color 350ms ease;
+}
+
+.tg-credit {
+  margin-top: 4px;
+  font-family: 'DM Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.65;
+  transition: color 350ms ease;
+}
+
+/* Top Right Mode Pill Toggle */
+.tg-mode-pill {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  font-family: 'DM Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: background-color 250ms ease, border-color 250ms ease;
+}
+
+.tg-mode-btn {
+  border: 0;
+  background: transparent;
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  font: inherit;
+  transition: background-color 200ms ease, color 200ms ease, opacity 200ms ease;
+}
+
+/* Right Edge Palette Swatch Rail */
+.tg-palette-rail {
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 999px;
+}
+
+.tg-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  padding: 0;
+  cursor: pointer;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.tg-swatch:hover {
+  transform: scale(1.18);
+}
+
+.tg-swatch[aria-pressed="true"] {
+  transform: scale(1.22);
+}
+
+/* Seven Looping Presets Strip */
+.tg-presets {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  max-width: calc(100% - 340px);
+  font-family: 'DM Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+}
+
+.tg-preset-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: 0.04em;
+  opacity: 0.62;
+  white-space: nowrap;
+  transition: opacity 180ms ease, background-color 180ms ease, border-color 180ms ease;
+}
+
+.tg-preset-btn:hover {
+  opacity: 0.92;
+}
+
+.tg-preset-btn[aria-pressed="true"] {
+  opacity: 1;
+}
+
+/* Bottom Left Key Legend */
+.tg-hints {
+  position: absolute;
+  bottom: 18px;
+  left: 24px;
+  z-index: 20;
+  pointer-events: none;
+  font-family: 'DM Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  line-height: 1.55;
+  opacity: 0.45;
+  white-space: pre;
+  transition: color 350ms ease;
+}
+
+/* Bottom Right Export Buttons (Poster Mode) */
+.tg-exports {
+  position: absolute;
+  bottom: 18px;
+  right: 20px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'DM Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.tg-export-btn {
+  padding: 7px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: 0.04em;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: transform 150ms ease, opacity 150ms ease;
+}
+
+.tg-export-btn:hover {
+  transform: translateY(-1px);
+}
+
+.tg-export-btn:active {
+  transform: scale(0.96);
+}
+
+@media (max-width: 900px) {
+  .tg-presets {
+    top: auto;
+    bottom: 58px;
+    left: 20px;
+    right: 54px;
+    transform: none;
+    max-width: none;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  #tg-app {
+    height: min(74vh, 560px);
+    min-height: 460px;
+    border-radius: 22px;
+  }
+
+  .tg-brand {
+    top: 16px;
+    left: 16px;
+  }
+
+  .tg-mode-pill {
+    top: 14px;
+    right: 14px;
+  }
+
+  .tg-palette-rail {
+    right: 10px;
+    gap: 6px;
+  }
+
+  .tg-swatch {
+    width: 15px;
+    height: 15px;
+  }
+
+  .tg-hints {
+    left: 16px;
+    bottom: 14px;
+    font-size: 9px;
+  }
+
+  .tg-presets {
+    left: 14px;
+    right: 44px;
+    bottom: 52px;
+  }
+
+  .tg-exports {
+    right: 14px;
+    bottom: 12px;
+  }
+}

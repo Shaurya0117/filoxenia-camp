@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import mainBg from '../../assets/main-bg.jpg';
 import NotificationsTicker from '../../components/NotificationsTicker';
+import TypeGarden from '../../components/TypeGarden';
 
 const PACKING_ITEMS = [
   { id: 'swim', label: 'Swimwear & Aegean goggles' },
@@ -946,6 +947,9 @@ export default function ParentPortal() {
             </div>
           </div>
         )}
+
+        {/* TYPE GARDEN — Botanical Studio below Parent Portal features */}
+        <TypeGarden initialWord="FILOXENIA" />
       </main>
 
       {/* Check-In Pass Modal */}
