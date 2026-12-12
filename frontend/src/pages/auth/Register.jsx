@@ -24,7 +24,11 @@ export default function Register() {
       await register(name, email, password, role);
       navigate('/login');
     } catch (err) {
-      setError(err.response?.data?.error || 'Failed to register');
+      if (!err.response) {
+        setError('Unable to reach server. If the backend is waking up, please wait ~30 seconds and try again.');
+      } else {
+        setError(err.response?.data?.error || 'Failed to register');
+      }
     } finally {
       setLoading(false);
     }
@@ -57,10 +61,10 @@ export default function Register() {
       </div>
 
       {/* Top Left Logo */}
-      <div className="absolute top-8 left-12 z-20 flex items-center gap-2">
+      <Link to="/" className="absolute top-8 left-12 z-20 flex items-center gap-2 hover:opacity-80 transition-opacity">
         <Tent className="w-8 h-8 text-amber-500" />
         <span className="font-serif font-bold text-xl text-gray-800 tracking-wide">filoxenia</span>
-      </div>
+      </Link>
 
       {/* Main Content Container */}
       <div className="relative z-10 w-full max-w-6xl mx-auto px-6 md:px-12 flex justify-start">

@@ -15,8 +15,10 @@ export default function ParentPortal() {
   const [submitting, setSubmitting] = useState(false);
   const [periods, setPeriods] = useState([]);
   const [selectedMedicalCamper, setSelectedMedicalCamper] = useState(null);
+  const [selectedDetailCamper, setSelectedDetailCamper] = useState(null);
   const [medicalSubmitting, setMedicalSubmitting] = useState(false);
   const [showRegisterModal, setShowRegisterModal] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const fetchChildren = async () => {
     try {
@@ -24,7 +26,7 @@ export default function ParentPortal() {
       // For now we'll just fetch all or filter by email if possible.
       const res = await api.get('/campers');
       // Just showing top 3 for demo if no parent filter
-      setChildren(res.data.campers.slice(0, 3) || []);
+      setChildren((res.data?.campers || []).slice(0, 3));
     } catch (err) {
       toast.error('Failed to load campers');
     } finally {
@@ -126,14 +128,26 @@ export default function ParentPortal() {
 
           <div className="flex items-center gap-4">
             <span className="text-sm font-medium hidden md:block">Welcome, {user?.name || 'Parent'}</span>
-            <button onClick={logout} className="text-white hover:text-amber-400 transition">
+            <button onClick={logout} aria-label="Log out" className="text-white hover:text-amber-400 transition">
               <LogOut className="w-5 h-5" />
             </button>
-            <button className="md:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label="Toggle mobile menu"
+              className="md:hidden"
+            >
               <Menu className="w-6 h-6" />
             </button>
           </div>
         </div>
+        {mobileMenuOpen && (
+          <div className="md:hidden mx-6 mb-4 p-4 rounded-2xl bg-[#111827]/90 backdrop-blur-md border border-white/15 flex flex-col gap-3 text-sm font-medium uppercase tracking-widest">
+            <Link to="/" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400">Home</Link>
+            <Link to="/parent/dashboard" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400">Dashboard</Link>
+            <a href="mailto:hello@filoxenia-camp.gr" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400">Contact Us</a>
+          </div>
+        )}
       </header>
 
       <main className="relative z-10 max-w-7xl mx-auto px-6 pt-10 pb-12">
@@ -186,10 +200,15 @@ export default function ParentPortal() {
                     </div>
                     <div className="p-5 flex flex-col gap-4">
                       <div className="flex gap-3">
-                        <button className="flex-1 bg-white/10 hover:bg-white/20 border border-white/10 py-2 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedDetailCamper(child)}
+                          className="flex-1 bg-white/10 hover:bg-white/20 border border-white/10 py-2 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-2"
+                        >
                           <ClipboardList className="w-4 h-4" /> Details
                         </button>
                         <button 
+                          type="button"
                           onClick={() => setSelectedMedicalCamper(child)}
                           className="flex-1 bg-red-500/20 hover:bg-red-500/40 border border-red-500/30 text-red-100 py-2 rounded-xl text-sm font-semibold transition flex items-center justify-center gap-2"
                         >
@@ -340,6 +359,63 @@ export default function ParentPortal() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Camper Details Modal */}
+      {selectedDetailCamper && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden text-gray-900">
+            <div className="p-6 border-b flex justify-between items-center bg-slate-50">
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900">
+                  {selectedDetailCamper.first_name} {selectedDetailCamper.last_name}
+                </h2>
+                <p className="text-sm text-gray-500">Camper Profile</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedDetailCamper(null)}
+                className="p-2 hover:bg-gray-200 rounded-full transition"
+              >
+                <X className="w-5 h-5 text-gray-600" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4 text-sm">
+              <div className="flex justify-between py-2 border-b">
+                <span className="text-gray-500 font-medium">Date of Birth</span>
+                <span className="font-semibold">{new Date(selectedDetailCamper.dob).toLocaleDateString()}</span>
+              </div>
+              <div className="flex justify-between py-2 border-b">
+                <span className="text-gray-500 font-medium">Gender</span>
+                <span className="font-semibold">{selectedDetailCamper.gender || 'Not specified'}</span>
+              </div>
+              <div className="flex justify-between py-2 border-b">
+                <span className="text-gray-500 font-medium">Status</span>
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700">ENROLLED</span>
+              </div>
+            </div>
+            <div className="p-6 bg-slate-50 border-t flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setSelectedDetailCamper(null)}
+                className="px-5 py-2.5 rounded-xl font-medium text-gray-600 hover:bg-gray-200 transition"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const camper = selectedDetailCamper;
+                  setSelectedDetailCamper(null);
+                  setSelectedMedicalCamper(camper);
+                }}
+                className="px-5 py-2.5 rounded-xl font-semibold bg-[#1a2b4c] text-white hover:bg-[#0f1930] transition"
+              >
+                Update Medical Form
+              </button>
+            </div>
           </div>
         </div>
       )}

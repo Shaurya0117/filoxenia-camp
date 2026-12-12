@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate, Link } from 'react-router-dom';
 import { Eye, EyeOff, Tent, Loader2 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import mainBg from '../../assets/main-bg.jpg';
 
 export default function Login() {
@@ -28,7 +29,11 @@ export default function Login() {
         navigate('/');
       }
     } catch (err) {
-      setError(err.response?.data?.error || 'Failed to login. Please check your credentials.');
+      if (!err.response) {
+        setError('Unable to reach server. If the backend is waking up, please wait ~30 seconds and try again.');
+      } else {
+        setError(err.response?.data?.error || 'Failed to login. Please check your credentials.');
+      }
     } finally {
       setLoading(false);
     }
@@ -61,10 +66,10 @@ export default function Login() {
       </div>
 
       {/* Top Left Logo */}
-      <div className="absolute top-8 left-12 z-20 flex items-center gap-2">
+      <Link to="/" className="absolute top-8 left-12 z-20 flex items-center gap-2 hover:opacity-80 transition-opacity">
         <Tent className="w-8 h-8 text-amber-500" />
         <span className="font-serif font-bold text-xl text-gray-800 tracking-wide">filoxenia</span>
-      </div>
+      </Link>
 
       {/* Main Content Container */}
       <div className="relative z-10 w-full max-w-6xl mx-auto px-6 md:px-12 flex justify-start">
@@ -115,7 +120,13 @@ export default function Login() {
                 </button>
               </div>
               <div className="flex justify-end pt-2">
-                <a href="#" className="text-sm text-gray-400 hover:text-gray-600 transition-colors">Forgot password?</a>
+                <button
+                  type="button"
+                  onClick={() => toast('Contact hello@filoxenia-camp.gr or your camp administrator to reset your password.')}
+                  className="text-sm text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                  Forgot password?
+                </button>
               </div>
             </div>
 
@@ -133,13 +144,28 @@ export default function Login() {
           <div className="mt-16 border-t border-gray-100 pt-8">
             <p className="text-sm text-gray-500 mb-4">Sign in with:</p>
             <div className="flex items-center gap-4">
-              <button className="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center text-gray-400 hover:bg-orange-50 hover:text-orange-500 transition-colors shadow-sm">
+              <button
+                type="button"
+                onClick={() => toast('Social login is not enabled yet. Please sign in with your email and password.')}
+                aria-label="Google sign in"
+                className="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center text-gray-400 hover:bg-orange-50 hover:text-orange-500 transition-colors shadow-sm"
+              >
                 <span className="font-bold font-serif">G</span>
               </button>
-              <button className="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center text-gray-400 hover:bg-blue-50 hover:text-blue-500 transition-colors shadow-sm">
+              <button
+                type="button"
+                onClick={() => toast('Social login is not enabled yet. Please sign in with your email and password.')}
+                aria-label="Twitter sign in"
+                className="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center text-gray-400 hover:bg-blue-50 hover:text-blue-500 transition-colors shadow-sm"
+              >
                 <span className="font-bold font-serif">t</span>
               </button>
-              <button className="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center text-gray-400 hover:bg-blue-50 hover:text-blue-700 transition-colors shadow-sm">
+              <button
+                type="button"
+                onClick={() => toast('Social login is not enabled yet. Please sign in with your email and password.')}
+                aria-label="Facebook sign in"
+                className="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center text-gray-400 hover:bg-blue-50 hover:text-blue-700 transition-colors shadow-sm"
+              >
                 <span className="font-bold font-serif">f</span>
               </button>
             </div>

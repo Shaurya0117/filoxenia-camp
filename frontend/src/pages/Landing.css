@@ -1,7 +1,7 @@
 .filoxenia-landing {
   --bg: #efefee;
   --ink: #161616;
-  --ink-soft: rgba(22, 22, 22, 0.68);
+  --ink-soft: rgba(22, 22, 22, 0.72);
   --accent: #3f7d4e;
   --out: cubic-bezier(0.16, 1, 0.3, 1);
 
@@ -41,15 +41,15 @@
   background: var(--bg);
   container-type: size;
   touch-action: none;
-  /* log pose, fitted to the reference */
-  --log-w: max(163.45cqw, 118cqh);
+  /* log pose: positioned cleanly below headline on both 16:9 laptops and tall desktops */
+  --log-w: max(154cqw, 110cqh);
   --log-x: 43.62cqw;
-  --log-y: 49cqh;
+  --log-y: 55cqh;
   --log-rot: -16.6deg;
   /* cursor reveal radius */
-  --r: clamp(150px, 23.2cqw, 460px);
-  --mx: -9999px;
-  --my: -9999px;
+  --r: clamp(170px, 24cqw, 460px);
+  --mx: 50vw;
+  --my: 54vh;
   --tx: 0px;
   --ty: 0px;
   /* brush-wipe position: hidden until the intro starts */
@@ -57,10 +57,10 @@
   --ew: 60vw;
 }
 
-/* ----------------------------------------------------------- headline (behind the log) */
+/* ----------------------------------------------------------- headline (behind the log, fully readable) */
 .filoxenia-landing .headline {
   position: absolute;
-  top: 14%;
+  top: clamp(76px, 10.5cqh, 114px);
   left: 0;
   right: 0;
   z-index: 5;
@@ -73,9 +73,9 @@
 }
 
 .filoxenia-landing .headline h1 {
-  line-height: 0.95;
+  line-height: 0.94;
   font-weight: 400;
-  font-size: clamp(3rem, 33.5px + 3.72cqw, 9rem);
+  font-size: clamp(2.55rem, min(4.35vw, 7.6cqh) + 0.85rem, 7.8rem);
 }
 
 .filoxenia-landing .headline .l1 {
@@ -87,8 +87,8 @@
 
 .filoxenia-landing .headline .l2 {
   display: block;
-  letter-spacing: -0.08em;
-  margin-top: -0.04em;
+  letter-spacing: -0.075em;
+  margin-top: -0.03em;
 }
 
 /* ------------------------------------------------------------------ log */
@@ -142,8 +142,8 @@
 
 /* the colored layer is only visible inside a soft circle that follows the cursor */
 .filoxenia-landing .reveal {
-  -webkit-mask-image: radial-gradient(circle var(--r) at var(--mx) var(--my), #000 0, #000 40%, rgba(0, 0, 0, 0.75) 60%, rgba(0, 0, 0, 0.4) 75%, rgba(0, 0, 0, 0.12) 88%, transparent 100%);
-          mask-image: radial-gradient(circle var(--r) at var(--mx) var(--my), #000 0, #000 40%, rgba(0, 0, 0, 0.75) 60%, rgba(0, 0, 0, 0.4) 75%, rgba(0, 0, 0, 0.12) 88%, transparent 100%);
+  -webkit-mask-image: radial-gradient(circle var(--r) at var(--mx) var(--my), #000 0, #000 42%, rgba(0, 0, 0, 0.78) 62%, rgba(0, 0, 0, 0.42) 76%, rgba(0, 0, 0, 0.14) 90%, transparent 100%);
+          mask-image: radial-gradient(circle var(--r) at var(--mx) var(--my), #000 0, #000 42%, rgba(0, 0, 0, 0.78) 62%, rgba(0, 0, 0, 0.42) 76%, rgba(0, 0, 0, 0.14) 90%, transparent 100%);
 }
 
 /* --------------------------------------------------------------- nav */
@@ -186,22 +186,23 @@
   display: none;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.5rem;
+  padding: 0.4rem;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.05);
-  border: 1px solid rgba(0, 0, 0, 0.09);
-  -webkit-backdrop-filter: blur(12px);
-          backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.52);
+  border: 1px solid rgba(22, 22, 22, 0.09);
+  box-shadow: 0 6px 20px -10px rgba(0, 0, 0, 0.12);
+  -webkit-backdrop-filter: blur(14px);
+          backdrop-filter: blur(14px);
 }
 
 .filoxenia-landing .pill button {
-  padding: 0.375rem 1rem;
+  padding: 0.4rem 1rem;
   border-radius: 999px;
   font-size: 0.875rem;
   line-height: 1.25rem;
   font-weight: 500;
-  color: rgba(22, 22, 22, 0.62);
-  transition: color 0.15s, background 0.15s;
+  color: rgba(22, 22, 22, 0.66);
+  transition: color 0.18s, background 0.18s, box-shadow 0.18s;
 }
 
 .filoxenia-landing .pill button:hover {
@@ -210,7 +211,10 @@
 }
 
 .filoxenia-landing .pill button.on {
+  background: rgba(255, 255, 255, 0.92);
   color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
 .filoxenia-landing .join {
@@ -221,11 +225,12 @@
   font-weight: 600;
   padding: 0.625rem 1.5rem;
   border-radius: 999px;
-  transition: background 0.15s;
+  transition: background 0.15s, transform 0.15s;
 }
 
 .filoxenia-landing .join:hover {
   background: #333;
+  transform: translateY(-1px);
 }
 
 .filoxenia-landing .burger {
@@ -266,10 +271,10 @@
   z-index: 95;
   padding: 1.125rem;
   border-radius: 22px;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.72));
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.8));
   -webkit-backdrop-filter: blur(18px) saturate(1.3);
           backdrop-filter: blur(18px) saturate(1.3);
-  border: 1px solid rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.85);
   box-shadow: 0 22px 44px -20px rgba(45, 32, 20, 0.35), 0 4px 12px rgba(0, 0, 0, 0.06);
   display: flex;
   flex-direction: column;
@@ -287,8 +292,8 @@
   border-radius: 999px;
   font-size: 0.8125rem;
   font-weight: 500;
-  color: rgba(22, 22, 22, 0.68);
-  background: rgba(0, 0, 0, 0.04);
+  color: rgba(22, 22, 22, 0.72);
+  background: rgba(0, 0, 0, 0.05);
 }
 
 .filoxenia-landing .mobile-menu-tabs button.on {
@@ -299,7 +304,7 @@
 .filoxenia-landing .mobile-menu-note {
   font-size: 0.8125rem;
   line-height: 1.55;
-  color: rgba(22, 22, 22, 0.82);
+  color: rgba(22, 22, 22, 0.84);
 }
 
 .filoxenia-landing .mobile-menu-actions {
@@ -342,22 +347,22 @@
   z-index: 20;
   left: clamp(16px, 2.5cqw, 48px);
   bottom: clamp(20px, 4.4cqh, 52px);
-  width: min(310px, 36cqw);
+  width: min(320px, 36cqw);
   padding: 22px 24px 24px;
   border-radius: 24px;
   overflow: hidden;
   isolation: isolate;
   display: none;
-  background: linear-gradient(140deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.26) 58%, rgba(255, 255, 255, 0.42));
-  -webkit-backdrop-filter: blur(18px) saturate(1.3);
-          backdrop-filter: blur(18px) saturate(1.3);
-  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: linear-gradient(140deg, rgba(255, 255, 255, 0.84), rgba(255, 255, 255, 0.56) 58%, rgba(255, 255, 255, 0.74));
+  -webkit-backdrop-filter: blur(20px) saturate(1.35);
+          backdrop-filter: blur(20px) saturate(1.35);
+  border: 1px solid rgba(255, 255, 255, 0.78);
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.22),
-    inset 0 0 34px rgba(255, 255, 255, 0.2),
-    0 22px 44px -20px rgba(45, 32, 20, 0.4),
-    0 2px 8px rgba(0, 0, 0, 0.05);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 0 34px rgba(255, 255, 255, 0.28),
+    0 22px 44px -20px rgba(45, 32, 20, 0.32),
+    0 2px 10px rgba(0, 0, 0, 0.06);
 }
 
 /* halftone dots, dense at the top-left and dissolving toward the bottom-right */
@@ -367,8 +372,8 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  opacity: 0.6;
-  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.9) 0 0.9px, transparent 1.4px);
+  opacity: 0.65;
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0 0.9px, transparent 1.4px);
   background-size: 6px 6px;
   -webkit-mask-image: linear-gradient(135deg, #000 0%, rgba(0, 0, 0, 0.45) 34%, transparent 78%);
           mask-image: linear-gradient(135deg, #000 0%, rgba(0, 0, 0, 0.45) 34%, transparent 78%);
@@ -382,17 +387,17 @@
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(120% 90% at 0% 0%, rgba(255, 255, 255, 0.55), transparent 55%),
+    radial-gradient(120% 90% at 0% 0%, rgba(255, 255, 255, 0.6), transparent 55%),
     url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
   background-blend-mode: normal, normal;
   mix-blend-mode: soft-light;
-  opacity: 0.55;
+  opacity: 0.45;
 }
 
 .filoxenia-landing .glass p {
   font-size: 0.875rem;
-  line-height: 1.625;
-  color: rgba(22, 22, 22, 0.82);
+  line-height: 1.6;
+  color: rgba(22, 22, 22, 0.9);
 }
 
 .filoxenia-landing .glass-link {
@@ -455,15 +460,229 @@
 
 @media (min-width: 640px) {
   .filoxenia-landing .cta-block {
-    bottom: 6rem;
+    bottom: clamp(20px, 4.4cqh, 52px);
     left: auto;
-    right: 3.5rem;
+    right: clamp(20px, 3.8cqw, 56px);
     max-width: 260px;
-    gap: 1.25rem;
+    gap: 1rem;
   }
   .filoxenia-landing .cta-block p {
     font-size: 0.875rem;
   }
+}
+
+/* ----------------------------------------------------- interactive feature modal */
+.filoxenia-landing .sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(22, 22, 22, 0.24);
+  -webkit-backdrop-filter: blur(8px);
+          backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  animation: sheetFadeIn 0.22s var(--out) forwards;
+}
+
+.filoxenia-landing .sheet-card {
+  width: 100%;
+  max-width: 780px;
+  max-height: 88vh;
+  overflow-y: auto;
+  border-radius: 26px;
+  padding: 1.45rem 1.65rem;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.95), rgba(245, 245, 243, 0.9));
+  -webkit-backdrop-filter: blur(22px) saturate(1.3);
+          backdrop-filter: blur(22px) saturate(1.3);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 32px 64px -24px rgba(22, 22, 22, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  animation: sheetRise 0.28s var(--out) forwards;
+}
+
+.filoxenia-landing .sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.filoxenia-landing .sheet-eyebrow {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  margin-bottom: 0.35rem;
+}
+
+.filoxenia-landing .sheet-title {
+  font-family: 'Instrument Serif', serif;
+  font-style: italic;
+  font-size: clamp(1.75rem, 3vw, 2.35rem);
+  font-weight: 400;
+  line-height: 1.05;
+  color: var(--ink);
+}
+
+.filoxenia-landing .sheet-sub {
+  margin-top: 0.45rem;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+.filoxenia-landing .sheet-close {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(22, 22, 22, 0.06);
+  color: var(--ink);
+  transition: background 0.15s;
+}
+
+.filoxenia-landing .sheet-close:hover {
+  background: rgba(22, 22, 22, 0.14);
+}
+
+.filoxenia-landing .sheet-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.875rem;
+}
+
+@media (min-width: 640px) {
+  .filoxenia-landing .sheet-grid.cols-3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .filoxenia-landing .sheet-grid.cols-2 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.filoxenia-landing .sheet-tile {
+  padding: 0.95rem 1.05rem;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(22, 22, 22, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.filoxenia-landing .sheet-tile h3 {
+  font-size: 0.925rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.filoxenia-landing .sheet-tile p {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.filoxenia-landing .sheet-badge {
+  align-self: flex-start;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(63, 125, 78, 0.12);
+  color: var(--accent);
+}
+
+.filoxenia-landing .sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid rgba(22, 22, 22, 0.08);
+}
+
+.filoxenia-landing .sheet-btn-primary {
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding: 0.7rem 1.45rem;
+  border-radius: 999px;
+  transition: background 0.15s, transform 0.15s;
+}
+
+.filoxenia-landing .sheet-btn-primary:hover {
+  background: #336640;
+  transform: translateY(-1px);
+}
+
+.filoxenia-landing .sheet-btn-secondary {
+  background: rgba(22, 22, 22, 0.07);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding: 0.7rem 1.25rem;
+  border-radius: 999px;
+  transition: background 0.15s;
+}
+
+.filoxenia-landing .sheet-btn-secondary:hover {
+  background: rgba(22, 22, 22, 0.13);
+}
+
+.filoxenia-landing .contact-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-top: 0.65rem;
+}
+
+.filoxenia-landing .contact-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.65rem;
+}
+
+@media (min-width: 640px) {
+  .filoxenia-landing .contact-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.filoxenia-landing .contact-form input,
+.filoxenia-landing .contact-form textarea {
+  width: 100%;
+  padding: 0.6rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid rgba(22, 22, 22, 0.14);
+  background: rgba(255, 255, 255, 0.85);
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--ink);
+  outline: none;
+}
+
+.filoxenia-landing .contact-form input:focus,
+.filoxenia-landing .contact-form textarea:focus {
+  border-color: var(--accent);
+}
+
+@keyframes sheetFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sheetRise {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+  to { opacity: 1; transform: none; }
 }
 
 /* ----------------------------------------------------- text entrance (after the wipe starts) */
