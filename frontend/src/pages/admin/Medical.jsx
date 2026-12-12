@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../lib/api';
+import { useAuth } from '../../context/AuthContext';
 import { Stethoscope, Plus, X, Loader2, Search, Filter, Phone, UserCheck, CheckCircle2, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export default function Medical() {
+  const { user } = useAuth();
+  const canReview = user?.role === 'admin' || user?.role === 'doctor';
   const [records, setRecords] = useState([]);
   const [campers, setCampers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -265,12 +268,16 @@ export default function Medical() {
                     </td>
                     <td className="px-6 py-4 text-right">
                       {record.status !== 'doctor_reviewed' ? (
-                        <button 
-                          onClick={() => handleDoctorReview(record.id)}
-                          className="inline-flex items-center gap-1 text-xs bg-primary/10 text-primary hover:bg-primary/20 font-medium px-2.5 py-1 rounded transition"
-                        >
-                          <UserCheck className="w-3.5 h-3.5" /> Mark Reviewed
-                        </button>
+                        canReview ? (
+                          <button 
+                            onClick={() => handleDoctorReview(record.id)}
+                            className="inline-flex items-center gap-1 text-xs bg-primary/10 text-primary hover:bg-primary/20 font-medium px-2.5 py-1 rounded transition"
+                          >
+                            <UserCheck className="w-3.5 h-3.5" /> Mark Reviewed
+                          </button>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">Awaiting Doctor</span>
+                        )
                       ) : (
                         <span className="text-xs text-muted-foreground flex items-center justify-end gap-1">
                           <CheckCircle2 className="w-3.5 h-3.5 text-green-600" /> Done

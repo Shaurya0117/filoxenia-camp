@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import {
   DndContext,
   useSensor,
@@ -198,8 +199,9 @@ export default function CabinAssignment() {
       if (overContainer !== 'unassigned') {
         try {
           await api.post(`/groups/${overContainer}/assign`, { camper_id: activeId });
+          toast.success('Camper assigned to cabin');
         } catch (error) {
-          console.error("Failed to assign camper", error);
+          toast.error(error.response?.data?.error || 'Failed to assign camper');
         }
       }
     }

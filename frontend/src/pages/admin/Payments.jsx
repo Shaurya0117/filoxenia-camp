@@ -3,7 +3,7 @@ import api from '../../lib/api';
 import { CreditCard, Plus, Euro, X, Loader2, Download } from 'lucide-react';
 import toast from 'react-hot-toast';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 
 export default function Payments() {
   const [payments, setPayments] = useState([]);
@@ -51,7 +51,7 @@ export default function Payments() {
       
     const dateStr = payment.payment_date ? new Date(payment.payment_date).toLocaleDateString() : 'N/A';
     
-    doc.autoTable({
+    const tableConfig = {
       startY: 30,
       head: [['Field', 'Details']],
       body: [
@@ -62,7 +62,13 @@ export default function Payments() {
         ['Method', payment.method],
         ['Note', payment.note || '-']
       ],
-    });
+    };
+
+    if (typeof autoTable === 'function') {
+      autoTable(doc, tableConfig);
+    } else if (typeof doc.autoTable === 'function') {
+      doc.autoTable(tableConfig);
+    }
 
     doc.save(`receipt-${payment.id}.pdf`);
   };

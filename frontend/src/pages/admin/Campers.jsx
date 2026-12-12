@@ -8,6 +8,7 @@ export default function Campers() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
+  const [selectedCamper, setSelectedCamper] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -136,7 +137,13 @@ export default function Campers() {
                     <div className="text-xs text-muted-foreground">{camper.mother_name ? `${camper.mother_name} (Mother)` : 'Mother: N/A'}</div>
                   </td>
                   <td className="px-6 py-4 text-right">
-                    <button className="text-primary hover:underline font-medium">View</button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCamper(camper)}
+                      className="text-primary hover:underline font-medium"
+                    >
+                      View
+                    </button>
                   </td>
                 </tr>
               ))
@@ -236,6 +243,63 @@ export default function Campers() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Camper Details Modal */}
+      {selectedCamper && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden">
+            <div className="p-6 border-b flex justify-between items-center">
+              <h2 className="text-xl font-bold text-gray-900">
+                {selectedCamper.first_name} {selectedCamper.last_name}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setSelectedCamper(null)}
+                className="text-gray-500 hover:bg-gray-100 p-2 rounded-full transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 space-y-3 text-sm">
+              <div className="flex justify-between py-1.5 border-b">
+                <span className="text-gray-500">DOB</span>
+                <span className="font-medium">{selectedCamper.dob ? new Date(selectedCamper.dob).toLocaleDateString() : 'N/A'}</span>
+              </div>
+              <div className="flex justify-between py-1.5 border-b">
+                <span className="text-gray-500">Gender</span>
+                <span className="font-medium">{selectedCamper.gender || 'N/A'}</span>
+              </div>
+              <div className="flex justify-between py-1.5 border-b">
+                <span className="text-gray-500">Phone</span>
+                <span className="font-medium">{selectedCamper.contact_phone || 'N/A'}</span>
+              </div>
+              <div className="flex justify-between py-1.5 border-b">
+                <span className="text-gray-500">Email</span>
+                <span className="font-medium">{selectedCamper.contact_email || 'N/A'}</span>
+              </div>
+              <div className="flex justify-between py-1.5 border-b">
+                <span className="text-gray-500">Address</span>
+                <span className="font-medium">{selectedCamper.address || 'N/A'}</span>
+              </div>
+              <div className="flex justify-between py-1.5">
+                <span className="text-gray-500">Parents</span>
+                <span className="font-medium text-right">
+                  {[selectedCamper.father_name, selectedCamper.mother_name].filter(Boolean).join(' & ') || 'N/A'}
+                </span>
+              </div>
+            </div>
+            <div className="p-4 border-t bg-gray-50 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setSelectedCamper(null)}
+                className="px-5 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}

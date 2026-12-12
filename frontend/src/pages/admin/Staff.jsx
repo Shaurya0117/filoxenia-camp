@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../lib/api';
+import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
 import { 
   ShieldCheck, Plus, CheckCircle2, XCircle, Loader2, 
@@ -7,6 +8,8 @@ import {
 } from 'lucide-react';
 
 export default function Staff() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const [staff, setStaff] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -140,12 +143,14 @@ export default function Staff() {
           >
             <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
           </button>
-          <button 
-            onClick={handleOpenModal}
-            className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2.5 rounded-lg hover:bg-primary/90 shadow-sm transition font-medium text-sm"
-          >
-            <Plus className="w-4 h-4" /> Add Staff
-          </button>
+          {isAdmin && (
+            <button 
+              onClick={handleOpenModal}
+              className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2.5 rounded-lg hover:bg-primary/90 shadow-sm transition font-medium text-sm"
+            >
+              <Plus className="w-4 h-4" /> Add Staff
+            </button>
+          )}
         </div>
       </div>
 

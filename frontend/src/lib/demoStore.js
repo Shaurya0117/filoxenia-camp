@@ -346,6 +346,12 @@ export async function handleDemoRequest(config) {
     state.periods.unshift(period);
     return ok(period, 201);
   }
+  const periodMatch = path.match(/^\/periods\/(\d+)$/);
+  if (periodMatch && method === 'put') {
+    const period = state.periods.find((p) => p.id === Number(periodMatch[1]));
+    if (period) Object.assign(period, body);
+    return ok(period || {});
+  }
 
   if (path === '/campers' && method === 'get') {
     const q = (params.get('search') || '').toLowerCase();

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../../lib/api';
 import { Tent, Plus, X, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -8,6 +9,7 @@ export default function Groups() {
   const [periods, setPeriods] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [selectedGroup, setSelectedGroup] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -140,7 +142,13 @@ export default function Groups() {
                       </span>
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <button className="text-primary hover:underline font-medium">Manage</button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedGroup(group)}
+                        className="text-primary hover:underline font-medium"
+                      >
+                        Manage
+                      </button>
                     </td>
                   </tr>
                 );
@@ -202,6 +210,59 @@ export default function Groups() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Manage Group Roster Modal */}
+      {selectedGroup && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden">
+            <div className="p-6 border-b flex justify-between items-center">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">Group {selectedGroup.group_number} Roster</h2>
+                <p className="text-xs text-gray-500">
+                  Leader: {selectedGroup.leader_name || 'Unassigned'} · {selectedGroup.period?.name || 'All Periods'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedGroup(null)}
+                className="text-gray-500 hover:bg-gray-100 p-2 rounded-full transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 space-y-3 max-h-[55vh] overflow-y-auto">
+              {(selectedGroup.members || []).length === 0 ? (
+                <p className="text-sm text-gray-500 text-center py-6">No campers assigned to this cabin group yet.</p>
+              ) : (
+                selectedGroup.members.map((m, idx) => (
+                  <div key={m.id || idx} className="p-3 rounded-xl border bg-gray-50 flex justify-between items-center text-sm">
+                    <span className="font-semibold text-gray-900">
+                      {m.camper ? `${m.camper.first_name} ${m.camper.last_name}` : `Camper #${m.camper_id}`}
+                    </span>
+                    <span className="text-xs text-gray-500">{m.camper?.gender || ''}</span>
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="p-4 border-t bg-gray-50 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setSelectedGroup(null)}
+                className="px-4 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-200"
+              >
+                Close
+              </button>
+              <Link
+                to="/admin/assignment"
+                onClick={() => setSelectedGroup(null)}
+                className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium"
+              >
+                Assign Campers →
+              </Link>
+            </div>
           </div>
         </div>
       )}

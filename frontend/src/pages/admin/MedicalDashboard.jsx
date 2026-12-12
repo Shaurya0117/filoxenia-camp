@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../lib/api';
-import { AlertCircle, FileText, CheckCircle, Clock } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { AlertCircle, CheckCircle, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export default function MedicalDashboard() {
+  const { user } = useAuth();
+  const canReview = user?.role === 'admin' || user?.role === 'doctor';
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -108,12 +111,18 @@ export default function MedicalDashboard() {
                     </td>
                     <td className="p-4 text-right">
                       {record.status !== 'doctor_reviewed' && (
-                        <button 
-                          onClick={() => markAsReviewed(record.id)}
-                          className="bg-indigo-50 text-indigo-600 hover:bg-indigo-100 px-4 py-2 rounded-lg text-sm font-semibold transition"
-                        >
-                          Mark Reviewed
-                        </button>
+                        canReview ? (
+                          <button 
+                            onClick={() => markAsReviewed(record.id)}
+                            className="bg-indigo-50 text-indigo-600 hover:bg-indigo-100 px-4 py-2 rounded-lg text-sm font-semibold transition"
+                          >
+                            Mark Reviewed
+                          </button>
+                        ) : (
+                          <span className="text-xs font-medium text-amber-700 bg-amber-50 px-3 py-1 rounded-full">
+                            Doctor Review Only
+                          </span>
+                        )
                       )}
                     </td>
                   </tr>

@@ -184,7 +184,7 @@ export default function Pricing() {
             <div className="p-2 bg-blue-50 rounded-xl text-blue-600 border border-blue-100">
               <CreditCard className="w-7 h-7" />
             </div>
-            Calandra Campers Pricing (APY / Invoices)
+            Filoxenia Pricing (APY / Invoices)
           </h1>
           <p className="text-gray-500 mt-1">
             Manage camper invoice receipts (APY), subsidies, and billing records.
