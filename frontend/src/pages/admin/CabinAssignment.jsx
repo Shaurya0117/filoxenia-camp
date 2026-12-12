@@ -91,7 +91,9 @@ export default function CabinAssignment() {
         api.get('/groups')
       ]);
       
-      const fetchedCampers = campersRes.data || [];
+      const fetchedCampers = Array.isArray(campersRes.data)
+        ? campersRes.data
+        : (campersRes.data?.campers || []);
       const fetchedGroups = groupsRes.data || [];
       
       setGroups(fetchedGroups);

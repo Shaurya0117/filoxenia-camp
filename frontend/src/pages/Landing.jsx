@@ -568,7 +568,7 @@ export default function Landing() {
                     className="sheet-btn-secondary"
                     onClick={() => navigate(navButtonTarget)}
                   >
-                    {portalPath ? 'Open Portal' : 'Sign In'}
+                    {portalPath ? 'Open Portal' : 'Sign In / 1-Click Demo'}
                   </button>
                   <button
                     type="button"

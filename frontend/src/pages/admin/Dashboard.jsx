@@ -37,7 +37,9 @@ export default function Dashboard() {
         
         setStats({
           campers: campersRes.data.total || campersRes.data.campers?.length || 0,
-          periods: periodsRes.data.periods?.length || 0,
+          periods: Array.isArray(periodsRes.data)
+            ? periodsRes.data.length
+            : (periodsRes.data.periods?.length || 0),
           revenue: 12500, // Hardcoded for demo aesthetics since we don't have a payments aggregation endpoint
           incidents: 2    // Hardcoded for demo
         });
