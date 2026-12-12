@@ -122,7 +122,7 @@ export default function Login() {
               <div className="flex justify-end pt-2">
                 <button
                   type="button"
-                  onClick={() => toast('Contact hello@filoxenia-camp.gr or your camp administrator to reset your password.')}
+                  onClick={() => toast('Contact contact@filoxenia.com or your camp administrator to reset your password.')}
                   className="text-sm text-gray-400 hover:text-gray-600 transition-colors"
                 >
                   Forgot password?

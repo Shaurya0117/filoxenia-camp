@@ -13,71 +13,65 @@ const TAB_NOTES = [
   {
     id: 'camp',
     label: 'Camp',
-    copy: 'At the mountainfoot above our quiet Greek gulf, pine-shaded trails meet sunlit waters facing the villages across the bay.',
+    copy: 'Nestled at the foot of a majestic mountain looming over our Greek village, Filoxenia rests on a quiet, azure gulf facing charming coastal villages across the water.',
   },
   {
-    id: 'gulf',
-    label: 'Gulf & Trails',
-    copy: 'Steps from sheltered Aegean waters and framed by mountain paths, campers explore sailing, swimming, and woodland crafts daily.',
+    id: 'location',
+    label: 'Location',
+    copy: 'Where the mountain meets the Aegean Sea — explore sheltered gulf waters, mountainfoot hiking trails, and sunlit village panoramas.',
   },
   {
-    id: 'seasons',
-    label: 'Seasons',
-    copy: 'Open across Easter Break and the full June–September summer sessions with cabin groups tailored by age and interests.',
-    actionLabel: 'View 2026 periods →',
-    actionTo: '/register',
+    id: 'periods',
+    label: 'Periods',
+    copy: 'Enroll campers across our 2026 Easter Break and June–September summer sessions with tailored age groups, cabins, and early-bird pricing.',
   },
   {
-    id: 'parents',
-    label: 'Parents',
-    copy: 'Families manage camper enrollments, medical notes, period selection, and live camp announcements from one dedicated portal.',
-    actionLabel: 'Open Parent Portal →',
-    actionTo: '/login',
+    id: 'portal',
+    label: 'Portal',
+    copy: 'One unified Filoxenia Camp Management System for families and camp staff — registrations, medical forms, cabins, rapid check-in, and announcements.',
   },
   {
     id: 'contact',
     label: 'Contact',
-    copy: 'Filoxenia Seaside & Mountainfoot Camp, Aegean Gulf, Greece. Reach our camp office anytime at hello@filoxenia-camp.gr.',
-    actionLabel: 'Send a message →',
-    actionTo: '/register',
+    copy: 'Filoxenia Camp Management System · Greek Seaside & Mountainfoot Camp. Reach our camp office anytime at contact@filoxenia.com.',
   },
 ];
 
-const DEFAULT_SEASONS = [
+const DEFAULT_PERIODS = [
   {
     id: 'easter',
     name: 'Easter Break 2026',
     dates: 'Apr 10 – Apr 20, 2026',
-    status: 'Open',
-    summary: '10-day spring mountainfoot retreat with coastal hikes and woodland workshops.',
+    status: 'Active',
+    summary: 'Capacity 80 campers · €150 (€130 early bird)',
   },
   {
     id: 'june',
     name: 'June 2026',
     dates: 'Jun 1 – Jun 30, 2026',
     status: 'Active',
-    summary: 'Early summer bay sailing, pine-trail orienteering, and cabin team building.',
+    summary: 'Capacity 150 campers · €250 (€220 early bird)',
   },
   {
     id: 'july',
     name: 'July 2026',
     dates: 'Jul 1 – Jul 31, 2026',
     status: 'Active',
-    summary: 'Peak Aegean summer session with watersports, campfire nights, and arts.',
+    summary: 'Peak Aegean summer session · Waterfront, trails & campfires',
   },
   {
     id: 'august',
     name: 'August 2026',
     dates: 'Aug 1 – Aug 31, 2026',
     status: 'Active',
-    summary: 'Warm late-summer gulf swims, starry mountain campouts, and Parent Day.',
+    summary: 'Opening Ceremony (Aug 15) · Parent Visiting Day (Aug 22)',
   },
   {
     id: 'september',
     name: 'September 2026',
     dates: 'Sep 1 – Sep 30, 2026',
-    status: 'Open',
-    summary: 'Golden late-season coastal camp with calm seas and harvest crafts.',
+    status: 'Active',
+    summary: 'Capacity 150 campers · €250 (€220 early bird)',
   },
 ];
 
@@ -341,16 +335,16 @@ export default function Landing() {
     toast.success('Inquiry sent to the Filoxenia camp office!');
   };
 
-  const seasonCards =
+  const periodCards =
     livePeriods.length > 0
       ? livePeriods.map((p) => ({
           id: p.id,
           name: p.name,
           dates: `${new Date(p.start_date).toLocaleDateString()} – ${new Date(p.end_date).toLocaleDateString()}`,
           status: p.status === 'active' ? 'Active' : p.status || 'Open',
-          summary: `Capacity ${p.capacity} campers${p.price ? ` · €${p.price}` : ''}`,
+          summary: `Capacity ${p.capacity} campers${p.price ? ` · €${p.price}` : ''}${p.early_bird_price ? ` (€${p.early_bird_price} early bird)` : ''}`,
         }))
-      : DEFAULT_SEASONS;
+      : DEFAULT_PERIODS;
 
   return (
     <div className="filoxenia-landing">
@@ -461,7 +455,7 @@ export default function Landing() {
           <div className="sheet-card">
             <div className="sheet-head">
               <div>
-                <div className="sheet-eyebrow">Filoxenia · Greece</div>
+                <div className="sheet-eyebrow">Filoxenia · Camp Management System</div>
                 <h2 className="sheet-title">{currentTab.label}</h2>
                 <p className="sheet-sub">{currentTab.copy}</p>
               </div>
@@ -475,32 +469,32 @@ export default function Landing() {
               </button>
             </div>
 
-            {activeTab === 'gulf' && (
+            {activeTab === 'location' && (
               <>
                 <div className="sheet-grid cols-3">
                   <div className="sheet-tile">
-                    <span className="sheet-badge">Coastline</span>
+                    <span className="sheet-badge">Gulf</span>
                     <h3>Seaside Gulf</h3>
-                    <p>Step right off camp into sheltered, crystal-clear Aegean waters for guided swimming and sailing.</p>
+                    <p>Step right off the camp and into the sheltered, azure waters of our private and beautiful gulf.</p>
                   </div>
                   <div className="sheet-tile">
                     <span className="sheet-badge">Mountainfoot</span>
                     <h3>Towering Peaks</h3>
-                    <p>Explore shaded pine trails winding along the mountainfoot above our coastal camp village.</p>
+                    <p>Explore the grand mountainfoot that naturally protects our village, offering breathtaking hiking trails.</p>
                   </div>
                   <div className="sheet-tile">
-                    <span className="sheet-badge">Horizon</span>
+                    <span className="sheet-badge">Views</span>
                     <h3>Village Panoramas</h3>
-                    <p>Sun-drenched views across the water toward traditional villages resting on the opposite shore.</p>
+                    <p>Experience spectacular, sun-drenched views of the picturesque villages resting on the opposite shoreline.</p>
                   </div>
                 </div>
                 <div className="sheet-actions">
                   <button
                     type="button"
                     className="sheet-btn-secondary"
-                    onClick={() => setActiveTab('seasons')}
+                    onClick={() => setActiveTab('periods')}
                   >
-                    See 2026 Seasons
+                    View Camp Periods
                   </button>
                   <button
                     type="button"
@@ -513,15 +507,15 @@ export default function Landing() {
               </>
             )}
 
-            {activeTab === 'seasons' && (
+            {activeTab === 'periods' && (
               <>
                 <div className="sheet-grid cols-3">
-                  {seasonCards.map((season) => (
-                    <div key={season.id} className="sheet-tile">
-                      <span className="sheet-badge">{season.status}</span>
-                      <h3>{season.name}</h3>
-                      <p>{season.dates}</p>
-                      <p>{season.summary}</p>
+                  {periodCards.map((period) => (
+                    <div key={period.id} className="sheet-tile">
+                      <span className="sheet-badge">{period.status}</span>
+                      <h3>{period.name}</h3>
+                      <p>{period.dates}</p>
+                      <p>{period.summary}</p>
                     </div>
                   ))}
                 </div>
@@ -538,34 +532,34 @@ export default function Landing() {
                     className="sheet-btn-primary"
                     onClick={() => navigate(ctaTarget)}
                   >
-                    {portalPath ? 'Enroll in Portal →' : 'Enroll for 2026 →'}
+                    {portalPath ? 'Enroll in Portal →' : 'Enroll a Camper →'}
                   </button>
                 </div>
               </>
             )}
 
-            {activeTab === 'parents' && (
+            {activeTab === 'portal' && (
               <>
                 <div className="sheet-grid cols-2">
                   <div className="sheet-tile">
-                    <span className="sheet-badge">Registration</span>
-                    <h3>Camper Enrollment</h3>
-                    <p>Enroll children into Easter Break or summer periods and track confirmation status anytime.</p>
+                    <span className="sheet-badge">Parents</span>
+                    <h3>Parent Portal</h3>
+                    <p>Register campers for seasonal periods, update medical & allergy forms, and track Opening Ceremony & Visiting Day dates.</p>
                   </div>
                   <div className="sheet-tile">
-                    <span className="sheet-badge">Care & Safety</span>
-                    <h3>Medical Records</h3>
-                    <p>Submit allergies, medications, and emergency contacts directly to our camp nursing team.</p>
+                    <span className="sheet-badge">Check-In & Groups</span>
+                    <h3>Cabins & Rapid Check-In</h3>
+                    <p>Organize campers into cabins and activity groups with rapid drop-off check-in and unique registration codes.</p>
                   </div>
                   <div className="sheet-tile">
-                    <span className="sheet-badge">Updates</span>
-                    <h3>Live Camp Ticker</h3>
-                    <p>Receive announcements, opening ceremony times, and Parent Visiting Day schedules.</p>
+                    <span className="sheet-badge">Health & Safety</span>
+                    <h3>Medical, HACCP & Fire Safety</h3>
+                    <p>Track allergies, medications, kitchen temperature logs, incident reports, and camp safety compliance.</p>
                   </div>
                   <div className="sheet-tile">
-                    <span className="sheet-badge">Operations</span>
-                    <h3>Rapid Check-In & Cabins</h3>
-                    <p>Seamless arrival codes, age-grouped cabins, and certified counselor supervision.</p>
+                    <span className="sheet-badge">Billing</span>
+                    <h3>Payments & Invoices (APY)</h3>
+                    <p>Manage session balances, payment tracking, APY invoicing, and live parent broadcast announcements.</p>
                   </div>
                 </div>
                 <div className="sheet-actions">
@@ -574,14 +568,14 @@ export default function Landing() {
                     className="sheet-btn-secondary"
                     onClick={() => navigate(navButtonTarget)}
                   >
-                    {portalPath ? 'Open Portal' : 'Sign In as Parent'}
+                    {portalPath ? 'Open Portal' : 'Sign In'}
                   </button>
                   <button
                     type="button"
                     className="sheet-btn-primary"
                     onClick={() => navigate(ctaTarget)}
                   >
-                    {portalPath ? 'Go to Dashboard →' : 'Create Parent Account →'}
+                    {portalPath ? 'Go to Dashboard →' : 'Create Account →'}
                   </button>
                 </div>
               </>
@@ -591,22 +585,22 @@ export default function Landing() {
               <>
                 <div className="sheet-grid cols-2">
                   <div className="sheet-tile">
-                    <span className="sheet-badge">Location</span>
-                    <h3>Aegean Gulf, Greece</h3>
-                    <p>Nestled at the mountainfoot overlooking our quiet gulf and opposite coastal villages.</p>
+                    <span className="sheet-badge">Greece</span>
+                    <h3>Aegean Gulf & Mountainfoot</h3>
+                    <p>Situated at the mountainfoot overlooking our quiet gulf and coastal villages across the water.</p>
                   </div>
                   <div className="sheet-tile">
                     <span className="sheet-badge">Camp Office</span>
-                    <h3>Direct Support</h3>
-                    <p>Email hello@filoxenia-camp.gr · Daily parent desk 09:00–19:00 EET.</p>
+                    <h3>Parent & Admin Desk</h3>
+                    <p>Email contact@filoxenia.com · For enrollment, medical records, and seasonal camp inquiries.</p>
                   </div>
                 </div>
 
                 {contactSent ? (
                   <div className="sheet-tile" style={{ marginTop: '0.875rem' }}>
                     <span className="sheet-badge">Sent</span>
-                    <h3>Thank you, {contactForm.name || 'Friend'}!</h3>
-                    <p>Your note has been recorded for our camp coordinators. You can also write directly to hello@filoxenia-camp.gr.</p>
+                    <h3>Thank you, {contactForm.name || 'Parent'}!</h3>
+                    <p>Your inquiry has been noted for our camp coordinators. You can also write directly to contact@filoxenia.com.</p>
                   </div>
                 ) : (
                   <form className="contact-form" onSubmit={handleContactSubmit}>
@@ -629,13 +623,13 @@ export default function Landing() {
                     <textarea
                       rows={2}
                       required
-                      placeholder="Ask about camp periods, cabins, or visiting days..."
+                      placeholder="Ask about camp periods, registrations, cabins, or visiting days..."
                       value={contactForm.message}
                       onChange={(e) => setContactForm((prev) => ({ ...prev, message: e.target.value }))}
                     />
                     <div className="sheet-actions" style={{ marginTop: '0.35rem', paddingTop: '0.75rem' }}>
                       <a
-                        href="mailto:hello@filoxenia-camp.gr"
+                        href="mailto:contact@filoxenia.com"
                         className="sheet-btn-secondary"
                       >
                         Email Office
@@ -655,8 +649,8 @@ export default function Landing() {
       <section className={`hero${isIn ? ' is-in' : ''}`} id="hero" ref={heroRef}>
         <div className="headline">
           <h1>
-            <span className="l1 a rv" style={{ animationDelay: '.25s' }}>Where the mountain</span>
-            <span className="l2 a rv" style={{ animationDelay: '.42s' }}>meets the Aegean</span>
+            <span className="l1 a rv" style={{ animationDelay: '.25s' }}>Where the Mountain</span>
+            <span className="l2 a rv" style={{ animationDelay: '.42s' }}>Meets the Aegean</span>
           </h1>
         </div>
 
@@ -665,7 +659,7 @@ export default function Landing() {
             <div className="pose">
               <img
                 src={LOG_PLAIN}
-                alt="Weathered fallen timber at Filoxenia mountainfoot"
+                alt="Filoxenia coastal pine and mountainfoot camp nature view"
                 decoding="async"
               />
             </div>
@@ -682,14 +676,14 @@ export default function Landing() {
           <button
             type="button"
             className="glass-link"
-            onClick={() => handleTabSelect('seasons')}
+            onClick={() => handleTabSelect('location')}
           >
-            Explore 2026 Seasons →
+            Explore Features →
           </button>
         </div>
 
         <div className="cta-block a fu" style={{ animationDelay: '.85s' }}>
-          <p>Move across the timber to wake the moss and wildflowers of the mountainfoot, then step into summer at Filoxenia.</p>
+          <p>Enroll campers across seasonal sessions, manage medical records, and stay connected with our Greek seaside camp.</p>
           <button
             type="button"
             className="cta"
