@@ -99,10 +99,19 @@ export default function CabinAssignment() {
       setGroups(fetchedGroups);
       
       const newContainers = { unassigned: [] };
-      fetchedGroups.forEach(g => newContainers[g.id] = []);
-      
-      fetchedCampers.forEach(c => {
-        const groupId = c.group_id || c.groupId; 
+      const assignedIds = new Set();
+
+      fetchedGroups.forEach((g) => {
+        const members = Array.isArray(g.members)
+          ? g.members.map((m) => m.camper).filter(Boolean)
+          : [];
+        newContainers[g.id] = members;
+        members.forEach((m) => assignedIds.add(m.id));
+      });
+
+      fetchedCampers.forEach((c) => {
+        if (assignedIds.has(c.id)) return;
+        const groupId = c.group_id || c.groupId;
         if (groupId && newContainers[groupId]) {
           newContainers[groupId].push(c);
         } else {
@@ -233,7 +242,7 @@ export default function CabinAssignment() {
                 <div key={group.id} className="min-h-[300px]">
                   <DroppableContainer 
                     id={group.id.toString()} 
-                    title={group.name} 
+                    title={group.name || `Cabin #${group.group_number || group.id} (${group.leader_name || 'Unassigned'})`} 
                     items={containers[group.id] || []} 
                   />
                 </div>

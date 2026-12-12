@@ -3,6 +3,8 @@ import { useAuth } from '../../context/AuthContext';
 import { Link } from 'react-router-dom';
 import api from '../../lib/api';
 import toast from 'react-hot-toast';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import {
   User,
   Calendar,
@@ -18,38 +20,80 @@ import {
   Mail,
   CheckCircle2,
   ArrowUpRight,
+  QrCode,
+  CreditCard,
+  Backpack,
+  Copy,
+  Download,
+  Bot,
+  Send,
 } from 'lucide-react';
 import mainBg from '../../assets/main-bg.jpg';
 import NotificationsTicker from '../../components/NotificationsTicker';
+
+const PACKING_ITEMS = [
+  { id: 'swim', label: 'Swimwear & Aegean goggles' },
+  { id: 'hiking', label: 'Mountainfoot hiking shoes' },
+  { id: 'sun', label: 'Sunscreen (SPF 50) & sun hat' },
+  { id: 'bottle', label: 'Refillable water bottle' },
+  { id: 'towel', label: 'Beach towel & light bedding' },
+  { id: 'torch', label: 'Flashlight for campfire nights' },
+];
 
 export default function ParentPortal() {
   const { user, logout } = useAuth();
   const [children, setChildren] = useState([]);
   const [registrations, setRegistrations] = useState([]);
   const [periods, setPeriods] = useState([]);
+  const [payments, setPayments] = useState([]);
+  const [balances, setBalances] = useState({});
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+
+  const [activeView, setActiveView] = useState('overview'); // overview | packing | billing
   const [selectedMedicalCamper, setSelectedMedicalCamper] = useState(null);
   const [selectedDetailCamper, setSelectedDetailCamper] = useState(null);
+  const [selectedPassCamper, setSelectedPassCamper] = useState(null);
   const [medicalSubmitting, setMedicalSubmitting] = useState(false);
   const [submittedMedicalIds, setSubmittedMedicalIds] = useState({});
   const [showRegisterModal, setShowRegisterModal] = useState(false);
   const [showSeasonsModal, setShowSeasonsModal] = useState(false);
+  const [showAssistantModal, setShowAssistantModal] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const [packingState, setPackingState] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('filoxenia_packing_v1') || '{}');
+    } catch {
+      return {};
+    }
+  });
+
+  const [assistantInput, setAssistantInput] = useState('');
+  const [assistantMessages, setAssistantMessages] = useState([
+    {
+      role: 'assistant',
+      content:
+        'Hello! I am your Filoxenia Parent Helper. Ask me about your camper check-in codes, session balances, packing essentials, or 2026 dates.',
+    },
+  ]);
 
   const firstName = (user?.name || 'Parent').split(' ')[0];
 
   const fetchPortalData = async () => {
     try {
-      const [campersRes, periodsRes, regsRes] = await Promise.allSettled([
+      const [campersRes, periodsRes, regsRes, paymentsRes] = await Promise.allSettled([
         api.get('/campers'),
         api.get('/periods'),
         api.get('/registrations'),
+        api.get('/payments'),
       ]);
 
+      let camperList = [];
       if (campersRes.status === 'fulfilled') {
         const list = campersRes.value.data?.campers || campersRes.value.data || [];
-        setChildren(Array.isArray(list) ? list.slice(0, 6) : []);
+        camperList = Array.isArray(list) ? list.slice(0, 6) : [];
+        setChildren(camperList);
       } else {
         toast.error('Failed to load campers');
       }
@@ -61,6 +105,23 @@ export default function ParentPortal() {
 
       if (regsRes.status === 'fulfilled' && Array.isArray(regsRes.value.data)) {
         setRegistrations(regsRes.value.data);
+      }
+
+      if (paymentsRes.status === 'fulfilled' && Array.isArray(paymentsRes.value.data)) {
+        setPayments(paymentsRes.value.data);
+      }
+
+      if (camperList.length > 0) {
+        const balEntries = await Promise.allSettled(
+          camperList.map((c) => api.get(`/payments/camper/${c.id}/balance`))
+        );
+        const balMap = {};
+        camperList.forEach((c, idx) => {
+          if (balEntries[idx]?.status === 'fulfilled') {
+            balMap[c.id] = balEntries[idx].value.data;
+          }
+        });
+        setBalances(balMap);
       }
     } finally {
       setLoading(false);
@@ -78,8 +139,10 @@ export default function ParentPortal() {
       if (e.key === 'Escape') {
         setShowRegisterModal(false);
         setShowSeasonsModal(false);
+        setShowAssistantModal(false);
         setSelectedMedicalCamper(null);
         setSelectedDetailCamper(null);
+        setSelectedPassCamper(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -93,6 +156,107 @@ export default function ParentPortal() {
     if (!dob) return '';
     const years = Math.floor((Date.now() - new Date(dob).getTime()) / (365.25 * 24 * 60 * 60 * 1000));
     return years > 0 && years < 25 ? `${years} yrs` : '';
+  };
+
+  const togglePackingItem = (camperId, itemId) => {
+    setPackingState((prev) => {
+      const current = prev[camperId] || {};
+      const next = {
+        ...prev,
+        [camperId]: { ...current, [itemId]: !current[itemId] },
+      };
+      localStorage.setItem('filoxenia_packing_v1', JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const getPackedCount = (camperId) => {
+    const map = packingState[camperId] || {};
+    return PACKING_ITEMS.filter((item) => map[item.id]).length;
+  };
+
+  const handleCopyCode = async (code) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      toast.success(`Copied pass code: ${code}`);
+    } catch {
+      toast.success(`Pass code: ${code}`);
+    }
+  };
+
+  const downloadReceipt = (payment) => {
+    const doc = new jsPDF();
+    doc.setFontSize(20);
+    doc.text('Filoxenia Camp Receipt', 14, 22);
+    const camperName = payment.registration?.camper
+      ? `${payment.registration.camper.first_name} ${payment.registration.camper.last_name}`
+      : 'Filoxenia Camper';
+    const dateStr = payment.payment_date ? new Date(payment.payment_date).toLocaleDateString() : 'N/A';
+
+    const tableConfig = {
+      startY: 30,
+      head: [['Field', 'Details']],
+      body: [
+        ['Payment ID', String(payment.id)],
+        ['Camper', camperName],
+        ['Session', payment.registration?.period?.name || '2026 Session'],
+        ['Amount', `€${Number(payment.amount || 0).toFixed(2)}`],
+        ['Date', dateStr],
+        ['Method', payment.method || 'Card'],
+        ['Note', payment.note || '-'],
+      ],
+    };
+
+    if (typeof autoTable === 'function') {
+      autoTable(doc, tableConfig);
+    } else if (typeof doc.autoTable === 'function') {
+      doc.autoTable(tableConfig);
+    }
+    doc.save(`filoxenia-receipt-${payment.id}.pdf`);
+  };
+
+  const answerAssistant = (question) => {
+    const q = question.toLowerCase();
+    if (q.includes('balance') || q.includes('pay') || q.includes('price') || q.includes('fee')) {
+      if (children.length === 0) return 'No campers are enrolled yet. Click "+ Enroll Camper" to view session fees.';
+      return children
+        .map((c) => {
+          const bal = balances[c.id];
+          if (!bal) return `${c.first_name}: balance not available yet.`;
+          return `${c.first_name}: €${bal.totalPaid} paid of €${bal.totalDue} (€${bal.balance} remaining).`;
+        })
+        .join(' ');
+    }
+    if (q.includes('code') || q.includes('pass') || q.includes('check')) {
+      const codes = children
+        .map((c) => {
+          const reg = getCamperRegistration(c.id);
+          return reg?.registration_code ? `${c.first_name}: ${reg.registration_code}` : null;
+        })
+        .filter(Boolean);
+      return codes.length > 0
+        ? `Your arrival check-in pass codes: ${codes.join(' · ')}. Gates open 08:30 at the Aegean Gulf entrance.`
+        : 'Once a camper registration is active, their check-in code appears on their camper card and Pass modal.';
+    }
+    if (q.includes('pack') || q.includes('bring')) {
+      return `Pack: ${PACKING_ITEMS.map((i) => i.label).join(', ')}. Use the "Packing & Passes" tab to track each camper's bag.`;
+    }
+    if (q.includes('season') || q.includes('period') || q.includes('date') || q.includes('visit')) {
+      return `2026 highlights: Opening Ceremony on Aug 15 (7:00 PM) and Parent Visiting Day on Aug 22 (10:00 AM). ${periods.length} camp periods are listed under "2026 Seasons".`;
+    }
+    return `You currently have ${children.length} camper profile(s) and ${periods.length} active 2026 period(s). Ask about "balance", "check-in code", "packing", or "dates"!`;
+  };
+
+  const handleAssistantSubmit = (e, preset) => {
+    if (e) e.preventDefault();
+    const prompt = (preset ?? assistantInput).trim();
+    if (!prompt) return;
+    setAssistantMessages((prev) => [
+      ...prev,
+      { role: 'user', content: prompt },
+      { role: 'assistant', content: answerAssistant(prompt) },
+    ]);
+    if (!preset) setAssistantInput('');
   };
 
   const handleRegisterSubmit = async (e) => {
@@ -143,6 +307,13 @@ export default function ParentPortal() {
     }
   };
 
+  const childIds = new Set(children.map((c) => c.id));
+  const parentPayments = payments.filter((p) => childIds.has(p.registration?.camper_id));
+  const totalBalanceRemaining = Object.values(balances).reduce(
+    (sum, b) => sum + Number(b?.balance || 0),
+    0
+  );
+
   return (
     <div className="min-h-screen relative font-sans text-[#161616] bg-[#efefee] overflow-x-hidden">
       {/* Scenic Filoxenia mountain & gulf background */}
@@ -176,34 +347,58 @@ export default function ParentPortal() {
           </Link>
 
           {/* Center Frosted Navigation Pill */}
-          <nav className="hidden md:flex items-center gap-1 p-1.5 rounded-full bg-white/70 backdrop-blur-xl border border-black/10 shadow-sm">
+          <nav className="hidden md:flex items-center gap-1 p-1.5 rounded-full bg-white/75 backdrop-blur-xl border border-black/10 shadow-sm">
             <Link
               to="/"
-              className="px-4 py-1.5 rounded-full text-sm font-medium text-[#161616]/65 hover:text-[#161616] hover:bg-black/5 transition"
+              className="px-3.5 py-1.5 rounded-full text-sm font-medium text-[#161616]/65 hover:text-[#161616] hover:bg-black/5 transition"
             >
               Home
             </Link>
-            <span className="px-4 py-1.5 rounded-full text-sm font-semibold bg-white text-[#161616] shadow-sm">
-              Parent Portal
-            </span>
+            <button
+              type="button"
+              onClick={() => setActiveView('overview')}
+              className={`px-3.5 py-1.5 rounded-full text-sm transition ${
+                activeView === 'overview'
+                  ? 'font-semibold bg-white text-[#161616] shadow-sm'
+                  : 'font-medium text-[#161616]/65 hover:text-[#161616] hover:bg-black/5'
+              }`}
+            >
+              Overview
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView('packing')}
+              className={`px-3.5 py-1.5 rounded-full text-sm transition ${
+                activeView === 'packing'
+                  ? 'font-semibold bg-white text-[#161616] shadow-sm'
+                  : 'font-medium text-[#161616]/65 hover:text-[#161616] hover:bg-black/5'
+              }`}
+            >
+              Packing &amp; Passes
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView('billing')}
+              className={`px-3.5 py-1.5 rounded-full text-sm transition ${
+                activeView === 'billing'
+                  ? 'font-semibold bg-white text-[#161616] shadow-sm'
+                  : 'font-medium text-[#161616]/65 hover:text-[#161616] hover:bg-black/5'
+              }`}
+            >
+              Billing &amp; Receipts
+            </button>
             <button
               type="button"
               onClick={() => setShowSeasonsModal(true)}
-              className="px-4 py-1.5 rounded-full text-sm font-medium text-[#161616]/65 hover:text-[#161616] hover:bg-black/5 transition"
+              className="px-3.5 py-1.5 rounded-full text-sm font-medium text-[#161616]/65 hover:text-[#161616] hover:bg-black/5 transition"
             >
               2026 Seasons
             </button>
-            <a
-              href="mailto:contact@filoxenia.com"
-              className="px-4 py-1.5 rounded-full text-sm font-medium text-[#161616]/65 hover:text-[#161616] hover:bg-black/5 transition"
-            >
-              Contact
-            </a>
           </nav>
 
           {/* User Chip & Actions */}
           <div className="flex items-center gap-2.5">
-            <div className="hidden sm:flex items-center gap-2.5 pl-1.5 pr-3.5 py-1.5 rounded-full bg-white/75 backdrop-blur-xl border border-white/80 shadow-sm">
+            <div className="hidden sm:flex items-center gap-2.5 pl-1.5 pr-3.5 py-1.5 rounded-full bg-white/80 backdrop-blur-xl border border-white/90 shadow-sm">
               <div className="w-7 h-7 rounded-full bg-[#3f7d4e] text-white text-xs font-bold flex items-center justify-center">
                 {(user?.name || 'P').charAt(0).toUpperCase()}
               </div>
@@ -219,7 +414,7 @@ export default function ParentPortal() {
               onClick={logout}
               aria-label="Log out"
               title="Sign out"
-              className="w-10 h-10 rounded-full bg-white/80 hover:bg-white border border-black/10 text-[#161616] flex items-center justify-center shadow-sm transition hover:scale-105"
+              className="w-10 h-10 rounded-full bg-white/85 hover:bg-white border border-black/10 text-[#161616] flex items-center justify-center shadow-sm transition hover:scale-105"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -227,7 +422,7 @@ export default function ParentPortal() {
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-label="Toggle mobile menu"
-              className="md:hidden w-10 h-10 rounded-full bg-white/80 border border-black/10 text-[#161616] flex items-center justify-center shadow-sm"
+              className="md:hidden w-10 h-10 rounded-full bg-white/85 border border-black/10 text-[#161616] flex items-center justify-center shadow-sm"
             >
               <Menu className="w-4 h-4" />
             </button>
@@ -243,19 +438,42 @@ export default function ParentPortal() {
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
+                setActiveView('overview');
+              }}
+              className="text-left px-3 py-2 rounded-xl hover:bg-black/5"
+            >
+              Overview
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setActiveView('packing');
+              }}
+              className="text-left px-3 py-2 rounded-xl hover:bg-black/5"
+            >
+              Packing &amp; Passes
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setActiveView('billing');
+              }}
+              className="text-left px-3 py-2 rounded-xl hover:bg-black/5"
+            >
+              Billing &amp; Receipts
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
                 setShowSeasonsModal(true);
               }}
               className="text-left px-3 py-2 rounded-xl hover:bg-black/5"
             >
               2026 Seasons
             </button>
-            <a
-              href="mailto:contact@filoxenia.com"
-              onClick={() => setMobileMenuOpen(false)}
-              className="px-3 py-2 rounded-xl hover:bg-black/5"
-            >
-              Contact Camp Office
-            </a>
           </div>
         )}
       </header>
@@ -279,7 +497,7 @@ export default function ParentPortal() {
               <span className="font-semibold">{firstName}</span>
             </h1>
             <p className="mt-3 text-sm sm:text-base text-[#161616]/75 leading-relaxed max-w-lg">
-              Manage your campers&apos; seasonal enrollments, submit medical clearances, and follow upcoming arrival dates at Filoxenia.
+              Manage your campers&apos; enrollments, check-in passes, packing lists, medical clearances, and receipts in one calm space.
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <button
@@ -291,10 +509,17 @@ export default function ParentPortal() {
               </button>
               <button
                 type="button"
-                onClick={() => setShowSeasonsModal(true)}
-                className="bg-white/85 hover:bg-white text-[#161616] border border-black/10 px-5 py-3 rounded-full text-sm font-medium shadow-sm transition flex items-center gap-1.5"
+                onClick={() => setShowAssistantModal(true)}
+                className="bg-white/85 hover:bg-white text-[#161616] border border-black/10 px-5 py-3 rounded-full text-sm font-medium shadow-sm transition flex items-center gap-2"
               >
-                View 2026 Periods <ArrowUpRight className="w-4 h-4 text-[#3f7d4e]" />
+                <Bot className="w-4 h-4 text-[#3f7d4e]" /> Ask Camp Assistant
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowSeasonsModal(true)}
+                className="bg-white/75 hover:bg-white text-[#161616] border border-black/10 px-4 py-3 rounded-full text-sm font-medium shadow-sm transition flex items-center gap-1"
+              >
+                2026 Periods <ArrowUpRight className="w-4 h-4 text-[#3f7d4e]" />
               </button>
             </div>
           </div>
@@ -307,9 +532,9 @@ export default function ParentPortal() {
               <p className="text-[11px] text-[#3f7d4e] font-medium">Active profiles</p>
             </div>
             <div className="bg-white/85 backdrop-blur-xl border border-white/90 rounded-2xl px-4 py-3.5 shadow-[0_14px_30px_-18px_rgba(15,23,42,0.28)]">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#161616]/50">Seasons</p>
-              <p className="text-2xl font-bold text-[#161616] mt-0.5">{periods.length || 5}</p>
-              <p className="text-[11px] text-[#161616]/60 font-medium">2026 periods</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#161616]/50">Balance Due</p>
+              <p className="text-2xl font-bold text-[#161616] mt-0.5">€{Math.max(0, totalBalanceRemaining)}</p>
+              <p className="text-[11px] text-[#161616]/60 font-medium">Across sessions</p>
             </div>
             <div className="bg-white/85 backdrop-blur-xl border border-white/90 rounded-2xl px-4 py-3.5 shadow-[0_14px_30px_-18px_rgba(15,23,42,0.28)]">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[#161616]/50">Next Event</p>
@@ -319,209 +544,546 @@ export default function ParentPortal() {
           </div>
         </section>
 
-        {/* Main Bento Workspace */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 opacity-0-start animate-fade-in-up delay-300">
-          {/* Left 7 Cols: Your Campers */}
-          <div className="lg:col-span-7 bg-white/85 backdrop-blur-xl border border-white/90 rounded-3xl p-6 shadow-[0_24px_54px_-24px_rgba(15,23,42,0.28)]">
-            <div className="flex items-center justify-between mb-5">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-[#3f7d4e]/15 text-[#3f7d4e] flex items-center justify-center">
-                  <User className="w-5 h-5" />
-                </div>
-                <div>
-                  <h2
-                    className="text-2xl italic text-[#161616] leading-none"
-                    style={{ fontFamily: "'Instrument Serif', serif" }}
-                  >
-                    Your Campers
-                  </h2>
-                  <p className="text-xs text-[#161616]/55 mt-1">Profiles, session codes, and health clearances</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowRegisterModal(true)}
-                className="text-xs font-semibold px-3.5 py-2 rounded-full bg-black/5 hover:bg-black/10 text-[#161616] transition flex items-center gap-1"
-              >
-                <Plus className="w-3.5 h-3.5" /> Add
-              </button>
-            </div>
-
-            <div className="space-y-3.5">
-              {loading ? (
-                <div className="py-12 text-center text-[#161616]/60 flex justify-center items-center gap-2 text-sm">
-                  <Loader2 className="w-5 h-5 animate-spin text-[#3f7d4e]" /> Loading camper profiles...
-                </div>
-              ) : children.length === 0 ? (
-                <div className="text-center py-12 px-4 rounded-2xl bg-black/[0.03] border border-dashed border-black/10">
-                  <p className="text-sm text-[#161616]/70 mb-4">You haven&apos;t registered any children yet.</p>
-                  <button
-                    type="button"
-                    onClick={() => setShowRegisterModal(true)}
-                    className="bg-[#3f7d4e] text-white px-5 py-2.5 rounded-full text-xs font-semibold hover:bg-[#336640] transition"
-                  >
-                    Enroll Your First Camper
-                  </button>
-                </div>
-              ) : (
-                children.map((child) => {
-                  const reg = getCamperRegistration(child.id);
-                  const age = getAgeLabel(child.dob);
-                  const initials = `${(child.first_name || 'C')[0]}${(child.last_name || '')[0] || ''}`.toUpperCase();
-                  const medicalSaved = Boolean(submittedMedicalIds[child.id]);
-
-                  return (
-                    <div
-                      key={child.id}
-                      className="rounded-2xl bg-white/95 border border-black/[0.06] p-4 sm:p-5 hover:border-[#3f7d4e]/35 hover:shadow-md transition-all"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
-                        <div className="flex items-center gap-3.5">
-                          <div className="w-11 h-11 rounded-2xl bg-[#161616] text-white font-semibold text-sm flex items-center justify-center flex-shrink-0">
-                            {initials}
-                          </div>
-                          <div>
-                            <h3 className="text-base sm:text-lg font-semibold text-[#161616] leading-snug">
-                              {child.first_name} {child.last_name}
-                            </h3>
-                            <p className="text-xs text-[#161616]/60 mt-0.5">
-                              Born {new Date(child.dob).toLocaleDateString()}
-                              {age ? ` · ${age}` : ''}
-                              {child.gender ? ` · ${child.gender}` : ''}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          {medicalSaved && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              <CheckCircle2 className="w-3 h-3" /> Form Saved
-                            </span>
-                          )}
-                          <span className="px-3 py-1 rounded-full text-[11px] font-bold tracking-wider bg-[#3f7d4e]/15 text-[#3f7d4e] border border-[#3f7d4e]/20">
-                            {reg?.status ? reg.status.toUpperCase() : 'ENROLLED'}
-                          </span>
-                        </div>
-                      </div>
-
-                      {reg && (
-                        <div className="mb-3.5 px-3 py-2 rounded-xl bg-[#efefee]/75 text-xs text-[#161616]/75 flex flex-wrap items-center justify-between gap-2">
-                          <span>
-                            Session: <strong className="text-[#161616]">{reg.period?.name || '2026 Session'}</strong>
-                          </span>
-                          {reg.registration_code && (
-                            <span className="font-mono text-[11px] px-2 py-0.5 rounded-md bg-white border border-black/10">
-                              {reg.registration_code}
-                            </span>
-                          )}
-                        </div>
-                      )}
-
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedDetailCamper(child)}
-                          className="py-2.5 px-3 rounded-xl bg-[#efefee]/85 hover:bg-[#e5e5e3] text-[#161616] text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2"
-                        >
-                          <ClipboardList className="w-4 h-4 text-[#161616]/70" /> Details
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedMedicalCamper(child)}
-                          className="py-2.5 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-rose-700 text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2"
-                        >
-                          <Stethoscope className="w-4 h-4" /> Medical Form
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
-          {/* Right 5 Cols: Schedule + Camp Desk */}
-          <div className="lg:col-span-5 space-y-6">
-            <div className="bg-white/85 backdrop-blur-xl border border-white/90 rounded-3xl p-6 shadow-[0_24px_54px_-24px_rgba(15,23,42,0.28)]">
+        {/* VIEW 1: OVERVIEW */}
+        {activeView === 'overview' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 opacity-0-start animate-fade-in-up delay-300">
+            {/* Left 7 Cols: Your Campers */}
+            <div className="lg:col-span-7 bg-white/85 backdrop-blur-xl border border-white/90 rounded-3xl p-6 shadow-[0_24px_54px_-24px_rgba(15,23,42,0.28)]">
               <div className="flex items-center justify-between mb-5">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-amber-500/15 text-amber-700 flex items-center justify-center">
-                    <Calendar className="w-5 h-5" />
+                  <div className="w-10 h-10 rounded-2xl bg-[#3f7d4e]/15 text-[#3f7d4e] flex items-center justify-center">
+                    <User className="w-5 h-5" />
                   </div>
                   <div>
                     <h2
                       className="text-2xl italic text-[#161616] leading-none"
                       style={{ fontFamily: "'Instrument Serif', serif" }}
                     >
-                      Upcoming Events
+                      Your Campers
                     </h2>
-                    <p className="text-xs text-[#161616]/55 mt-1">Key dates at the Aegean Gulf camp</p>
+                    <p className="text-xs text-[#161616]/55 mt-1">Profiles, check-in passes, balances, and health forms</p>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setShowRegisterModal(true)}
+                  className="text-xs font-semibold px-3.5 py-2 rounded-full bg-black/5 hover:bg-black/10 text-[#161616] transition flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add
+                </button>
               </div>
 
-              <div className="space-y-3">
-                <div className="rounded-2xl bg-white/95 border border-black/[0.06] p-4 flex items-center gap-4">
-                  <div className="bg-[#3f7d4e]/15 text-[#3f7d4e] font-bold px-3 py-2.5 rounded-xl text-center min-w-[64px]">
-                    <div className="text-[10px] uppercase tracking-widest">Aug</div>
-                    <div className="text-xl leading-tight">15</div>
+              <div className="space-y-3.5">
+                {loading ? (
+                  <div className="py-12 text-center text-[#161616]/60 flex justify-center items-center gap-2 text-sm">
+                    <Loader2 className="w-5 h-5 animate-spin text-[#3f7d4e]" /> Loading camper profiles...
                   </div>
-                  <div>
-                    <h3 className="font-semibold text-[#161616] text-sm sm:text-base">Opening Ceremony</h3>
-                    <p className="text-xs text-[#161616]/60 mt-0.5 flex items-center gap-1">
-                      <MapPin className="w-3 h-3" /> Main Campfire Ring · 7:00 PM
-                    </p>
+                ) : children.length === 0 ? (
+                  <div className="text-center py-12 px-4 rounded-2xl bg-black/[0.03] border border-dashed border-black/10">
+                    <p className="text-sm text-[#161616]/70 mb-4">You haven&apos;t registered any children yet.</p>
+                    <button
+                      type="button"
+                      onClick={() => setShowRegisterModal(true)}
+                      className="bg-[#3f7d4e] text-white px-5 py-2.5 rounded-full text-xs font-semibold hover:bg-[#336640] transition"
+                    >
+                      Enroll Your First Camper
+                    </button>
                   </div>
-                </div>
+                ) : (
+                  children.map((child) => {
+                    const reg = getCamperRegistration(child.id);
+                    const bal = balances[child.id];
+                    const age = getAgeLabel(child.dob);
+                    const initials = `${(child.first_name || 'C')[0]}${(child.last_name || '')[0] || ''}`.toUpperCase();
+                    const medicalSaved = Boolean(submittedMedicalIds[child.id]);
+                    const packed = getPackedCount(child.id);
 
-                <div className="rounded-2xl bg-white/95 border border-black/[0.06] p-4 flex items-center gap-4">
-                  <div className="bg-amber-500/15 text-amber-800 font-bold px-3 py-2.5 rounded-xl text-center min-w-[64px]">
-                    <div className="text-[10px] uppercase tracking-widest">Aug</div>
-                    <div className="text-xl leading-tight">22</div>
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-[#161616] text-sm sm:text-base">Parent Visiting Day</h3>
-                    <p className="text-xs text-[#161616]/60 mt-0.5 flex items-center gap-1">
-                      <MapPin className="w-3 h-3" /> Lakefront &amp; Cabins · 10:00 AM
-                    </p>
-                  </div>
-                </div>
+                    return (
+                      <div
+                        key={child.id}
+                        className="rounded-2xl bg-white/95 border border-black/[0.06] p-4 sm:p-5 hover:border-[#3f7d4e]/35 hover:shadow-md transition-all"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3 mb-3.5">
+                          <div className="flex items-center gap-3.5">
+                            <div className="w-11 h-11 rounded-2xl bg-[#161616] text-white font-semibold text-sm flex items-center justify-center flex-shrink-0">
+                              {initials}
+                            </div>
+                            <div>
+                              <h3 className="text-base sm:text-lg font-semibold text-[#161616] leading-snug">
+                                {child.first_name} {child.last_name}
+                              </h3>
+                              <p className="text-xs text-[#161616]/60 mt-0.5">
+                                Born {new Date(child.dob).toLocaleDateString()}
+                                {age ? ` · ${age}` : ''}
+                                {child.gender ? ` · ${child.gender}` : ''}
+                                {` · Packed ${packed}/${PACKING_ITEMS.length}`}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            {medicalSaved && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <CheckCircle2 className="w-3 h-3" /> Form Saved
+                              </span>
+                            )}
+                            <span className="px-3 py-1 rounded-full text-[11px] font-bold tracking-wider bg-[#3f7d4e]/15 text-[#3f7d4e] border border-[#3f7d4e]/20">
+                              {reg?.status ? reg.status.toUpperCase() : 'ENROLLED'}
+                            </span>
+                          </div>
+                        </div>
+
+                        {(reg || bal) && (
+                          <div className="mb-3.5 px-3 py-2 rounded-xl bg-[#efefee]/75 text-xs text-[#161616]/75 flex flex-wrap items-center justify-between gap-2">
+                            <span>
+                              {reg ? (
+                                <>
+                                  Session: <strong className="text-[#161616]">{reg.period?.name || '2026 Session'}</strong>
+                                </>
+                              ) : (
+                                'No session selected'
+                              )}
+                              {bal && bal.totalDue > 0 && (
+                                <span className="ml-2 text-[#161616]/65">
+                                  · Balance: <strong className="text-[#161616]">€{Math.max(0, bal.balance)}</strong>
+                                </span>
+                              )}
+                            </span>
+                            {reg?.registration_code && (
+                              <span className="font-mono text-[11px] px-2 py-0.5 rounded-md bg-white border border-black/10">
+                                {reg.registration_code}
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-3 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedDetailCamper(child)}
+                            className="py-2.5 px-2.5 rounded-xl bg-[#efefee]/85 hover:bg-[#e5e5e3] text-[#161616] text-xs font-semibold transition flex items-center justify-center gap-1.5"
+                          >
+                            <ClipboardList className="w-3.5 h-3.5 text-[#161616]/70" /> Details
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedPassCamper(child)}
+                            className="py-2.5 px-2.5 rounded-xl bg-[#3f7d4e]/15 hover:bg-[#3f7d4e]/20 text-[#3f7d4e] text-xs font-semibold transition flex items-center justify-center gap-1.5"
+                          >
+                            <QrCode className="w-3.5 h-3.5" /> Check-In Pass
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedMedicalCamper(child)}
+                            className="py-2.5 px-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-rose-700 text-xs font-semibold transition flex items-center justify-center gap-1.5"
+                          >
+                            <Stethoscope className="w-3.5 h-3.5" /> Medical
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
 
-            {/* Contrast Camp Concierge Card */}
-            <div className="bg-[#161616]/90 backdrop-blur-xl border border-white/15 rounded-3xl p-6 text-white shadow-[0_24px_54px_-24px_rgba(15,23,42,0.45)]">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#86efac] mb-2">
-                Filoxenia Camp Desk
-              </p>
-              <h3
-                className="text-2xl italic font-normal leading-snug"
-                style={{ fontFamily: "'Instrument Serif', serif" }}
-              >
-                Questions about periods, dietary needs, or cabin requests?
-              </h3>
-              <p className="text-xs text-white/70 mt-2 leading-relaxed">
-                Our camp coordinators and medical staff review parent updates daily before arrival.
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2.5">
-                <a
-                  href="mailto:contact@filoxenia.com"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white text-[#161616] text-xs font-semibold hover:bg-white/90 transition"
+            {/* Right 5 Cols: Schedule + Camp Desk */}
+            <div className="lg:col-span-5 space-y-6">
+              <div className="bg-white/85 backdrop-blur-xl border border-white/90 rounded-3xl p-6 shadow-[0_24px_54px_-24px_rgba(15,23,42,0.28)]">
+                <div className="flex items-center justify-between mb-5">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-2xl bg-amber-500/15 text-amber-700 flex items-center justify-center">
+                      <Calendar className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h2
+                        className="text-2xl italic text-[#161616] leading-none"
+                        style={{ fontFamily: "'Instrument Serif', serif" }}
+                      >
+                        Upcoming Events
+                      </h2>
+                      <p className="text-xs text-[#161616]/55 mt-1">Key dates at the Aegean Gulf camp</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="rounded-2xl bg-white/95 border border-black/[0.06] p-4 flex items-center gap-4">
+                    <div className="bg-[#3f7d4e]/15 text-[#3f7d4e] font-bold px-3 py-2.5 rounded-xl text-center min-w-[64px]">
+                      <div className="text-[10px] uppercase tracking-widest">Aug</div>
+                      <div className="text-xl leading-tight">15</div>
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-[#161616] text-sm sm:text-base">Opening Ceremony</h3>
+                      <p className="text-xs text-[#161616]/60 mt-0.5 flex items-center gap-1">
+                        <MapPin className="w-3 h-3" /> Main Campfire Ring · 7:00 PM
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl bg-white/95 border border-black/[0.06] p-4 flex items-center gap-4">
+                    <div className="bg-amber-500/15 text-amber-800 font-bold px-3 py-2.5 rounded-xl text-center min-w-[64px]">
+                      <div className="text-[10px] uppercase tracking-widest">Aug</div>
+                      <div className="text-xl leading-tight">22</div>
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-[#161616] text-sm sm:text-base">Parent Visiting Day</h3>
+                      <p className="text-xs text-[#161616]/60 mt-0.5 flex items-center gap-1">
+                        <MapPin className="w-3 h-3" /> Lakefront &amp; Cabins · 10:00 AM
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Contrast Camp Concierge Card */}
+              <div className="bg-[#161616]/90 backdrop-blur-xl border border-white/15 rounded-3xl p-6 text-white shadow-[0_24px_54px_-24px_rgba(15,23,42,0.45)]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#86efac] mb-2">
+                  Filoxenia Camp Desk
+                </p>
+                <h3
+                  className="text-2xl italic font-normal leading-snug"
+                  style={{ fontFamily: "'Instrument Serif', serif" }}
                 >
-                  <Mail className="w-3.5 h-3.5" /> contact@filoxenia.com
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setShowSeasonsModal(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/15 text-white text-xs font-medium transition"
-                >
-                  All 2026 Periods
-                </button>
+                  Need packing checklists, payment receipts, or arrival help?
+                </h3>
+                <p className="text-xs text-white/70 mt-2 leading-relaxed">
+                  Switch tabs above anytime or ask our instant Parent Helper about your registrations and balances.
+                </p>
+                <div className="mt-4 flex flex-wrap gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowAssistantModal(true)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#3f7d4e] text-white text-xs font-semibold hover:bg-[#336640] transition"
+                  >
+                    <Bot className="w-3.5 h-3.5" /> Ask Assistant
+                  </button>
+                  <a
+                    href="mailto:contact@filoxenia.com"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white text-[#161616] text-xs font-semibold hover:bg-white/90 transition"
+                  >
+                    <Mail className="w-3.5 h-3.5" /> contact@filoxenia.com
+                  </a>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        )}
+
+        {/* VIEW 2: PACKING & PASSES */}
+        {activeView === 'packing' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-fade-in-up">
+            {children.length === 0 ? (
+              <div className="col-span-full bg-white/85 backdrop-blur-xl border border-white/90 rounded-3xl p-10 text-center">
+                <p className="text-sm text-[#161616]/70 mb-4">Enroll a camper first to track packing items and access their Check-In Pass.</p>
+                <button
+                  type="button"
+                  onClick={() => setShowRegisterModal(true)}
+                  className="bg-[#3f7d4e] text-white px-6 py-2.5 rounded-full text-sm font-semibold"
+                >
+                  Enroll Camper
+                </button>
+              </div>
+            ) : (
+              children.map((child) => {
+                const reg = getCamperRegistration(child.id);
+                const packed = getPackedCount(child.id);
+                const pct = Math.round((packed / PACKING_ITEMS.length) * 100);
+                const passCode = reg?.registration_code || `FX-CAMPER-${child.id}`;
+
+                return (
+                  <div
+                    key={child.id}
+                    className="bg-white/85 backdrop-blur-xl border border-white/90 rounded-3xl p-6 shadow-[0_24px_54px_-24px_rgba(15,23,42,0.28)] space-y-5"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-2xl bg-[#3f7d4e]/15 text-[#3f7d4e] flex items-center justify-center">
+                          <Backpack className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h3 className="text-lg font-semibold text-[#161616]">
+                            {child.first_name} {child.last_name}
+                          </h3>
+                          <p className="text-xs text-[#161616]/60">
+                            {reg?.period?.name || '2026 Session'} · {packed} of {PACKING_ITEMS.length} packed ({pct}%)
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyCode(passCode)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-black/10 text-xs font-mono font-semibold text-[#161616] hover:bg-gray-50 transition"
+                      >
+                        <Copy className="w-3 h-3 text-[#3f7d4e]" /> {passCode}
+                      </button>
+                    </div>
+
+                    <div className="w-full h-2 rounded-full bg-black/5 overflow-hidden">
+                      <div
+                        className="h-full bg-[#3f7d4e] transition-all duration-300"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {PACKING_ITEMS.map((item) => {
+                        const checked = Boolean(packingState[child.id]?.[item.id]);
+                        return (
+                          <label
+                            key={item.id}
+                            className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition text-xs font-medium ${
+                              checked
+                                ? 'bg-[#3f7d4e]/10 border-[#3f7d4e]/30 text-[#161616]'
+                                : 'bg-white/90 border-black/8 text-[#161616]/75 hover:bg-white'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => togglePackingItem(child.id, item.id)}
+                              className="accent-[#3f7d4e] w-4 h-4 rounded"
+                            />
+                            <span className={checked ? 'line-through opacity-75' : ''}>{item.label}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+
+        {/* VIEW 3: BILLING & RECEIPTS */}
+        {activeView === 'billing' && (
+          <div className="space-y-6 animate-fade-in-up">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {children.map((child) => {
+                const bal = balances[child.id] || { totalDue: 0, totalPaid: 0, balance: 0 };
+                return (
+                  <div
+                    key={child.id}
+                    className="bg-white/85 backdrop-blur-xl border border-white/90 rounded-3xl p-5 shadow-[0_18px_40px_-20px_rgba(15,23,42,0.25)]"
+                  >
+                    <div className="flex items-center justify-between mb-3">
+                      <h3 className="font-semibold text-[#161616]">
+                        {child.first_name} {child.last_name}
+                      </h3>
+                      <CreditCard className="w-4 h-4 text-[#3f7d4e]" />
+                    </div>
+                    <div className="space-y-1.5 text-xs">
+                      <div className="flex justify-between text-[#161616]/65">
+                        <span>Session Fees</span>
+                        <span className="font-semibold text-[#161616]">€{bal.totalDue}</span>
+                      </div>
+                      <div className="flex justify-between text-[#161616]/65">
+                        <span>Total Paid</span>
+                        <span className="font-semibold text-[#3f7d4e]">€{bal.totalPaid}</span>
+                      </div>
+                      <div className="flex justify-between pt-2 border-t border-black/8 text-sm font-bold text-[#161616]">
+                        <span>Remaining</span>
+                        <span>€{Math.max(0, bal.balance)}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="bg-white/85 backdrop-blur-xl border border-white/90 rounded-3xl p-6 shadow-[0_24px_54px_-24px_rgba(15,23,42,0.28)]">
+              <h2
+                className="text-2xl italic text-[#161616] mb-4"
+                style={{ fontFamily: "'Instrument Serif', serif" }}
+              >
+                Payment History &amp; PDF Receipts
+              </h2>
+              {parentPayments.length === 0 ? (
+                <p className="text-sm text-[#161616]/65 py-6">
+                  No recorded payments yet for your enrolled campers. Contact contact@filoxenia.com for payment updates.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-black/10 text-xs uppercase tracking-wider text-[#161616]/55">
+                        <th className="py-3 pr-4">Date</th>
+                        <th className="py-3 pr-4">Camper</th>
+                        <th className="py-3 pr-4">Method</th>
+                        <th className="py-3 pr-4">Amount</th>
+                        <th className="py-3 text-right">Receipt</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-black/5">
+                      {parentPayments.map((pay) => (
+                        <tr key={pay.id}>
+                          <td className="py-3 pr-4 text-[#161616]/75">
+                            {pay.payment_date ? new Date(pay.payment_date).toLocaleDateString() : '-'}
+                          </td>
+                          <td className="py-3 pr-4 font-semibold text-[#161616]">
+                            {pay.registration?.camper
+                              ? `${pay.registration.camper.first_name} ${pay.registration.camper.last_name}`
+                              : 'Camper'}
+                          </td>
+                          <td className="py-3 pr-4 uppercase text-xs font-semibold text-[#161616]/70">{pay.method}</td>
+                          <td className="py-3 pr-4 font-bold text-[#3f7d4e]">€{Number(pay.amount).toFixed(2)}</td>
+                          <td className="py-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => downloadReceipt(pay)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#161616] text-white text-xs font-semibold hover:bg-[#333] transition"
+                            >
+                              <Download className="w-3.5 h-3.5" /> PDF
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </main>
+
+      {/* Check-In Pass Modal */}
+      {selectedPassCamper && (
+        <div
+          className="fixed inset-0 bg-black/55 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedPassCamper(null);
+          }}
+        >
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden text-[#161616]">
+            <div className="p-6 bg-[#161616] text-white flex justify-between items-start">
+              <div>
+                <p className="text-[11px] uppercase tracking-[0.14em] text-[#86efac] font-semibold">
+                  Aegean Gulf Gate Pass
+                </p>
+                <h2
+                  className="text-2xl italic mt-1"
+                  style={{ fontFamily: "'Instrument Serif', serif" }}
+                >
+                  {selectedPassCamper.first_name} {selectedPassCamper.last_name}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedPassCamper(null)}
+                className="p-1.5 hover:bg-white/10 rounded-full transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 text-center space-y-4">
+              <div className="mx-auto w-28 h-28 rounded-2xl bg-[#efefee] border border-black/10 flex items-center justify-center">
+                <QrCode className="w-16 h-16 text-[#161616]" />
+              </div>
+              <div>
+                <p className="text-xs text-[#161616]/55 uppercase tracking-wider font-semibold">Registration Code</p>
+                <p className="text-lg font-mono font-bold text-[#161616] mt-1">
+                  {getCamperRegistration(selectedPassCamper.id)?.registration_code || `FX-CAMPER-${selectedPassCamper.id}`}
+                </p>
+              </div>
+              <p className="text-xs text-[#161616]/65 leading-relaxed">
+                Present this code to camp counselors during drop-off (08:30–11:00) for rapid arrival check-in.
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  handleCopyCode(
+                    getCamperRegistration(selectedPassCamper.id)?.registration_code || `FX-CAMPER-${selectedPassCamper.id}`
+                  )
+                }
+                className="w-full py-2.5 rounded-full bg-[#3f7d4e] text-white text-sm font-semibold hover:bg-[#336640] transition flex items-center justify-center gap-2"
+              >
+                <Copy className="w-4 h-4" /> Copy Check-In Code
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Parent Camp Assistant Modal */}
+      {showAssistantModal && (
+        <div
+          className="fixed inset-0 bg-black/55 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowAssistantModal(false);
+          }}
+        >
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden text-[#161616] flex flex-col max-h-[82vh]">
+            <div className="p-5 border-b flex justify-between items-center bg-[#efefee]/70">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#3f7d4e] text-white flex items-center justify-center">
+                  <Bot className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2
+                    className="text-xl italic leading-none"
+                    style={{ fontFamily: "'Instrument Serif', serif" }}
+                  >
+                    Filoxenia Parent Helper
+                  </h2>
+                  <p className="text-[11px] text-[#161616]/60 mt-0.5">Instant answers from your live camp portal</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAssistantModal(false)}
+                className="p-2 hover:bg-black/5 rounded-full transition"
+              >
+                <X className="w-5 h-5 text-gray-600" />
+              </button>
+            </div>
+
+            <div className="p-4 overflow-y-auto space-y-3 flex-1">
+              {assistantMessages.map((msg, i) => (
+                <div
+                  key={i}
+                  className={`p-3.5 rounded-2xl text-xs sm:text-sm leading-relaxed ${
+                    msg.role === 'assistant'
+                      ? 'bg-[#efefee] text-[#161616] mr-8'
+                      : 'bg-[#3f7d4e] text-white ml-8'
+                  }`}
+                >
+                  {msg.content}
+                </div>
+              ))}
+              <div className="flex flex-wrap gap-1.5 pt-2">
+                {['Check my balance', 'Show check-in codes', 'What should we pack?', '2026 dates'].map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => handleAssistantSubmit(null, chip)}
+                    className="px-3 py-1 rounded-full bg-black/5 hover:bg-black/10 text-xs font-medium text-[#161616]"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <form onSubmit={(e) => handleAssistantSubmit(e)} className="p-4 border-t flex gap-2">
+              <input
+                type="text"
+                value={assistantInput}
+                onChange={(e) => setAssistantInput(e.target.value)}
+                placeholder="Ask about balances, packing, or passes..."
+                className="flex-1 px-4 py-2.5 rounded-full border border-gray-200 text-sm outline-none focus:border-[#3f7d4e]"
+              />
+              <button
+                type="submit"
+                className="w-10 h-10 rounded-full bg-[#3f7d4e] text-white flex items-center justify-center hover:bg-[#336640] transition"
+              >
+                <Send className="w-4 h-4" />
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Camper Enrollment Modal */}
       {showRegisterModal && (

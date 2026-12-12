@@ -321,10 +321,16 @@ export async function handleDemoRequest(config) {
       id: ++state.nextId,
       title: body.title,
       message: body.message,
+      sent_at: new Date().toISOString(),
       created_at: new Date().toISOString(),
     };
     state.notifications.unshift(item);
     return ok(item, 201);
+  }
+  const notifDelMatch = path.match(/^\/notifications\/(\d+)$/);
+  if (notifDelMatch && method === 'delete') {
+    state.notifications = state.notifications.filter((n) => n.id !== Number(notifDelMatch[1]));
+    return ok({ message: 'Deleted successfully' });
   }
 
   if (path === '/periods' && method === 'get') {
@@ -486,6 +492,23 @@ export async function handleDemoRequest(config) {
     state.payments.unshift(payment);
     return ok(payment, 201);
   }
+  const balanceMatch = path.match(/^\/payments\/camper\/(\d+)\/balance$/);
+  if (balanceMatch && method === 'get') {
+    const cid = Number(balanceMatch[1]);
+    const regs = state.registrations.filter((r) => r.camper_id === cid && r.status === 'enrolled');
+    let totalDue = 0;
+    let totalPaid = 0;
+    regs.forEach((r) => {
+      const period = findPeriod(r.period_id);
+      if (period?.price) totalDue += parseFloat(period.price);
+      state.payments
+        .filter((p) => p.registration_id === r.id)
+        .forEach((p) => {
+          totalPaid += parseFloat(p.amount);
+        });
+    });
+    return ok({ totalDue, totalPaid, balance: totalDue - totalPaid });
+  }
 
   if (path === '/invoices' && method === 'get') {
     const regs = hydrateRegistrations();
@@ -542,7 +565,32 @@ export async function handleDemoRequest(config) {
   if (path === '/incidents' && method === 'get') {
     return ok(state.incidents.map((i) => ({ ...i, camper: findCamper(i.camper_id) })));
   }
+  if (path === '/incidents' && method === 'post') {
+    const incident = {
+      id: ++state.nextId,
+      camper_id: body.camper_id ? Number(body.camper_id) : null,
+      type: body.type,
+      description: body.description,
+      action_taken: body.action_taken || null,
+      date: body.date || new Date().toISOString(),
+      reporter: { id: 902, name: 'Demo Admin' },
+    };
+    state.incidents.unshift(incident);
+    return ok({ ...incident, camper: findCamper(incident.camper_id) }, 201);
+  }
   if (path === '/safety' && method === 'get') return ok(state.safety);
+  if (path === '/safety' && method === 'post') {
+    const check = {
+      id: ++state.nextId,
+      area: body.area,
+      status: body.status || 'pass',
+      notes: body.notes || null,
+      date: body.date || new Date().toISOString(),
+      inspector: { id: 902, name: 'Demo Admin' },
+    };
+    state.safety.unshift(check);
+    return ok(check, 201);
+  }
 
   if (path === '/staff' && method === 'get') return ok(state.staff);
   if (path === '/staff' && method === 'post') {

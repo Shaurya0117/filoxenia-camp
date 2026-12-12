@@ -5,7 +5,8 @@ import {
   LayoutDashboard, Users, Calendar, 
   ClipboardList, CreditCard, Tent, 
   Stethoscope, LogOut, CheckSquare,
-  ShieldAlert, Flame, BookOpen, Utensils
+  ShieldAlert, Flame, BookOpen, Utensils,
+  BarChart3, Sparkles, UserCheck
 } from 'lucide-react';
 
 export default function AdminLayout() {
@@ -13,6 +14,7 @@ export default function AdminLayout() {
 
   const navItems = [
     { name: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
+    { name: 'Analytics', path: '/admin/analytics', icon: BarChart3 },
     { name: 'Calendar View', path: '/admin/calendar', icon: Calendar },
     { name: 'Cabin Assignments', path: '/admin/assignment', icon: Users },
     { name: 'Medical Staff Dash', path: '/admin/medical-dash', icon: Stethoscope },
@@ -21,12 +23,14 @@ export default function AdminLayout() {
     { name: 'Registrations', path: '/admin/registrations', icon: ClipboardList },
     { name: 'Payments', path: '/admin/payments', icon: CreditCard },
     { name: 'Groups', path: '/admin/groups', icon: Tent },
+    { name: 'Staff', path: '/admin/staff', icon: UserCheck },
     { name: 'Medical', path: '/admin/medical', icon: Stethoscope },
     { name: 'Check-in', path: '/admin/checkin', icon: CheckSquare },
     { name: 'Food (HACCP)', path: '/admin/food', icon: Utensils },
     { name: 'Incidents', path: '/admin/incidents', icon: ShieldAlert },
     { name: 'Fire Protection', path: '/admin/fire-protection', icon: Flame },
     { name: 'Pricing (APY)', path: '/admin/pricing', icon: CreditCard },
+    { name: 'AI Assistant', path: '/admin/ai', icon: Sparkles },
     { name: 'Manual', path: '/admin/manual', icon: BookOpen },
   ];
 

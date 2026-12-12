@@ -26,6 +26,7 @@ import Manual from './pages/admin/Manual'
 import CalendarView from './pages/admin/CalendarView'
 import CabinAssignment from './pages/admin/CabinAssignment'
 import MedicalDashboard from './pages/admin/MedicalDashboard'
+import AiAssistant from './pages/admin/AiAssistant'
 
 // Simple protected route wrapper
 const ProtectedRoute = ({ children, allowedRoles }) => {
@@ -81,6 +82,7 @@ function AppRoutes() {
         <Route path="calendar" element={<CalendarView />} />
         <Route path="assignment" element={<CabinAssignment />} />
         <Route path="medical-dash" element={<MedicalDashboard />} />
+        <Route path="ai" element={<AiAssistant />} />
       </Route>
       
       {/* Protected Parent Routes */}

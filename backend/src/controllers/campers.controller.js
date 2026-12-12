@@ -1,4 +1,5 @@
 const prisma = require('../config/db');
+const { v4: uuidv4 } = require('uuid');
 const { detectDuplicate } = require('../services/duplicateDetector');
 
 const getCampers = async (req, res) => {
@@ -157,7 +158,8 @@ const enrollCamper = async (req, res) => {
         data: {
           camper_id: camper.id,
           period_id: parseInt(period_id),
-          status: 'enrolled'
+          status: 'enrolled',
+          registration_code: uuidv4()
         }
       });
 

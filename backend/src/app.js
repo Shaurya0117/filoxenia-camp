@@ -30,6 +30,7 @@ const foodRoutes = require('./routes/food.routes');
 const invoicesRoutes = require('./routes/invoices.routes');
 const incidentsRoutes = require('./routes/incidents.routes');
 const safetyRoutes = require('./routes/safety.routes');
+const notificationsRoutes = require('./routes/notifications.routes');
 
 app.use('/api/auth', authRoutes);
 app.use('/api/campers', campersRoutes);
@@ -44,6 +45,7 @@ app.use('/api/food', foodRoutes);
 app.use('/api/invoices', invoicesRoutes);
 app.use('/api/incidents', incidentsRoutes);
 app.use('/api/safety', safetyRoutes);
+app.use('/api/notifications', notificationsRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {
