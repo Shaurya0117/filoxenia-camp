@@ -27,6 +27,7 @@ import CalendarView from './pages/admin/CalendarView'
 import CabinAssignment from './pages/admin/CabinAssignment'
 import MedicalDashboard from './pages/admin/MedicalDashboard'
 import AiAssistant from './pages/admin/AiAssistant'
+import Activities from './pages/admin/Activities'
 
 // Simple protected route wrapper
 const ProtectedRoute = ({ children, allowedRoles }) => {
@@ -55,7 +56,7 @@ function AppRoutes() {
       
       {/* Protected Admin/Staff Routes */}
       <Route path="/admin" element={
-        <ProtectedRoute allowedRoles={['admin', 'staff']}>
+        <ProtectedRoute allowedRoles={['admin', 'staff', 'doctor', 'accountant']}>
           <AdminLayout />
         </ProtectedRoute>
       }>
@@ -82,6 +83,8 @@ function AppRoutes() {
         <Route path="calendar" element={<CalendarView />} />
         <Route path="assignment" element={<CabinAssignment />} />
         <Route path="medical-dash" element={<MedicalDashboard />} />
+        <Route path="medical-dashboard" element={<Navigate to="/admin/medical-dash" replace />} />
+        <Route path="activities" element={<Activities />} />
         <Route path="ai" element={<AiAssistant />} />
       </Route>
       
@@ -92,8 +95,8 @@ function AppRoutes() {
         </ProtectedRoute>
       } />
       
-      {/* Default Route */}
-      <Route path="/" element={<Navigate to="/login" replace />} />
+      {/* 404 Fallback */}
+      <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>
   );

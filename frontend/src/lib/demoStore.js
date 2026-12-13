@@ -275,7 +275,58 @@ const state = {
       id: 1,
       title: 'Welcome to Filoxenia 2026',
       message: 'Summer arrivals open daily from 08:30 at the Aegean Gulf gate.',
+      sent_at: '2026-06-25T10:00:00.000Z',
       created_at: '2026-06-25T10:00:00.000Z',
+    },
+  ],
+  activities: [
+    {
+      id: 1,
+      title: 'Morning Kayaking on the Quiet Gulf',
+      activity_type: 'waterfront',
+      description: 'Group 101 & 102 paddled across the calm cove before lunch.',
+      group_id: 1,
+      period_id: 3,
+      posted_at: '2026-07-02T11:30:00.000Z',
+      group: { id: 1, group_number: 101, leader_name: 'Maria Georgiou' },
+      author: { name: 'Maria Georgiou', role: 'staff' },
+    },
+    {
+      id: 2,
+      title: 'Mountainfoot Botanical Sketch Walk',
+      activity_type: 'trail',
+      description: 'Campers pressed rosemary and wild sage leaves along the lower pine path.',
+      group_id: 2,
+      period_id: 3,
+      posted_at: '2026-07-02T16:45:00.000Z',
+      group: { id: 2, group_number: 102, leader_name: 'Petros Alexiou' },
+      author: { name: 'Petros Alexiou', role: 'staff' },
+    },
+  ],
+  attendance: [
+    {
+      id: 1,
+      group_id: 1,
+      camper_id: 1,
+      date: '2026-07-02T09:00:00.000Z',
+      session_type: 'morning',
+      status: 'present',
+      notes: 'Kayaking & waterfront safety session',
+      camper: { id: 1, first_name: 'Sofia', last_name: 'Papadopoulos', contact_email: 'demo-parent@filoxenia.com' },
+      group: { id: 1, group_number: 101 },
+      recorder: { name: 'Maria Georgiou' },
+    },
+    {
+      id: 2,
+      group_id: 2,
+      camper_id: 2,
+      date: '2026-07-02T09:00:00.000Z',
+      session_type: 'morning',
+      status: 'activity',
+      notes: 'Archery & pine trail orientation',
+      camper: { id: 2, first_name: 'Lukas', last_name: 'Papadopoulos', contact_email: 'demo-parent@filoxenia.com' },
+      group: { id: 2, group_number: 102 },
+      recorder: { name: 'Petros Alexiou' },
     },
   ],
 };
@@ -297,6 +348,67 @@ function hydrateRegistrations() {
   }));
 }
 
+function computeDemoReminders(isParentDemo) {
+  const targetCampers = isParentDemo
+    ? state.campers.filter((c) => c.contact_email === 'demo-parent@filoxenia.com')
+    : state.campers;
+  const reminders = [];
+  targetCampers.forEach((camper) => {
+    const fullName = `${camper.first_name} ${camper.last_name}`.trim();
+    const med = state.medical.find((m) => m.camper_id === camper.id);
+    if (!med) {
+      reminders.push({
+        id: `med-missing-${camper.id}`,
+        camper_id: camper.id,
+        camperName: fullName,
+        category: 'medical',
+        severity: 'warning',
+        title: 'Medical clearance needed',
+        message: `${fullName} does not have a medical & allergy form on file yet.`,
+      });
+    } else if (med.status !== 'doctor_reviewed') {
+      reminders.push({
+        id: `med-pending-${camper.id}`,
+        camper_id: camper.id,
+        camperName: fullName,
+        category: 'medical',
+        severity: 'info',
+        title: 'Medical form awaiting doctor review',
+        message: `${fullName}'s health form was submitted and is queued for camp doctor clearance.`,
+      });
+    }
+
+    const activeRegs = state.registrations.filter(
+      (r) => r.camper_id === camper.id && r.status === 'enrolled'
+    );
+    let totalDue = 0;
+    let totalPaid = 0;
+    activeRegs.forEach((r) => {
+      const period = findPeriod(r.period_id);
+      if (period?.price) totalDue += parseFloat(period.price);
+      state.payments
+        .filter((p) => p.registration_id === r.id)
+        .forEach((p) => {
+          totalPaid += parseFloat(p.amount);
+        });
+    });
+    const balance = Math.max(0, totalDue - totalPaid);
+    if (balance > 0) {
+      reminders.push({
+        id: `pay-due-${camper.id}`,
+        camper_id: camper.id,
+        camperName: fullName,
+        category: 'payment',
+        severity: 'warning',
+        amount: balance,
+        title: 'Session fee balance reminder',
+        message: `${fullName} has €${balance.toFixed(0)} remaining toward 2026 camp tuition.`,
+      });
+    }
+  });
+  return reminders;
+}
+
 export async function handleDemoRequest(config) {
   const method = (config.method || 'get').toLowerCase();
   const rawUrl = config.url || '';
@@ -304,6 +416,8 @@ export async function handleDemoRequest(config) {
   const queryString = rawUrl.includes('?') ? rawUrl.split('?')[1] : '';
   const params = new URLSearchParams(queryString);
   const body = typeof config.data === 'string' && config.data ? JSON.parse(config.data) : (config.data || {});
+  const activeRole = (typeof localStorage !== 'undefined' && localStorage.getItem('filoxenia_demo_role')) || '';
+  const isParentDemo = activeRole === 'parent';
 
   const ok = (data, status = 200) => ({
     data,
@@ -314,7 +428,33 @@ export async function handleDemoRequest(config) {
   });
 
   if (path === '/notifications' && method === 'get') {
-    return ok({ notifications: state.notifications });
+    const ownIds = new Set(
+      state.campers.filter((c) => c.contact_email === 'demo-parent@filoxenia.com').map((c) => c.id)
+    );
+    const list = isParentDemo
+      ? state.notifications.filter((n) => !n.camper_id || ownIds.has(n.camper_id))
+      : state.notifications;
+    return ok({ notifications: list });
+  }
+  if (path === '/notifications/reminders' && method === 'get') {
+    return ok({ reminders: computeDemoReminders(isParentDemo) });
+  }
+  if (path === '/notifications/reminders' && method === 'post') {
+    const items = computeDemoReminders(false);
+    items.forEach((item) => {
+      state.notifications.unshift({
+        id: ++state.nextId,
+        camper_id: item.camper_id,
+        title: item.title,
+        message: item.message,
+        sent_at: new Date().toISOString(),
+        created_at: new Date().toISOString(),
+      });
+    });
+    return ok({
+      count: items.length,
+      message: `Sent ${items.length} automated reminder(s) to parent portals.`,
+    }, 201);
   }
   if (path === '/notifications/broadcast' && method === 'post') {
     const item = {
@@ -355,14 +495,23 @@ export async function handleDemoRequest(config) {
 
   if (path === '/campers' && method === 'get') {
     const q = (params.get('search') || '').toLowerCase();
+    const visible = isParentDemo
+      ? state.campers.filter((c) => c.contact_email === 'demo-parent@filoxenia.com')
+      : state.campers;
     const list = q
-      ? state.campers.filter(
+      ? visible.filter(
           (c) =>
             `${c.first_name} ${c.last_name}`.toLowerCase().includes(q) ||
             (c.contact_phone || '').toLowerCase().includes(q)
         )
-      : state.campers;
+      : visible;
     return ok({ campers: list, total: list.length, page: 1, limit: 50 });
+  }
+  const camperPutMatch = path.match(/^\/campers\/(\d+)$/);
+  if (camperPutMatch && method === 'put') {
+    const camper = findCamper(camperPutMatch[1]);
+    if (camper) Object.assign(camper, body);
+    return ok(camper || {});
   }
   if (path === '/campers' && method === 'post') {
     const camper = { id: ++state.nextId, ...body };
@@ -422,7 +571,12 @@ export async function handleDemoRequest(config) {
   }
 
   if (path === '/registrations' && method === 'get') {
-    return ok(hydrateRegistrations());
+    const regs = hydrateRegistrations();
+    return ok(
+      isParentDemo
+        ? regs.filter((r) => r.camper?.contact_email === 'demo-parent@filoxenia.com')
+        : regs
+    );
   }
   if (path === '/registrations' && method === 'post') {
     const reg = {
@@ -443,9 +597,26 @@ export async function handleDemoRequest(config) {
     if (reg) reg.status = body.status;
     return ok(reg || {});
   }
+  const regParentMatch = path.match(/^\/registrations\/(\d+)\/parent$/);
+  if (regParentMatch && method === 'put') {
+    const reg = state.registrations.find((r) => r.id === Number(regParentMatch[1]));
+    if (reg) Object.assign(reg, body);
+    return ok(hydrateRegistrations().find((r) => r.id === Number(regParentMatch[1])) || {});
+  }
+  const regCancelMatch = path.match(/^\/registrations\/(\d+)\/cancel$/);
+  if (regCancelMatch && method === 'put') {
+    const reg = state.registrations.find((r) => r.id === Number(regCancelMatch[1]));
+    if (reg) reg.status = 'cancelled';
+    return ok({ message: 'Registration cancelled', registration: reg || {} });
+  }
 
   if (path === '/medical' && method === 'get') {
-    return ok(state.medical.map((m) => ({ ...m, camper: findCamper(m.camper_id) })));
+    const list = state.medical.map((m) => ({ ...m, camper: findCamper(m.camper_id) }));
+    return ok(
+      isParentDemo
+        ? list.filter((m) => m.camper?.contact_email === 'demo-parent@filoxenia.com')
+        : list
+    );
   }
   if (path === '/medical' && method === 'post') {
     const existing = state.medical.find((m) => m.camper_id === Number(body.camper_id));
@@ -478,11 +649,14 @@ export async function handleDemoRequest(config) {
 
   if (path === '/payments' && method === 'get') {
     const regs = hydrateRegistrations();
+    const mapped = state.payments.map((p) => ({
+      ...p,
+      registration: regs.find((r) => r.id === p.registration_id) || null,
+    }));
     return ok(
-      state.payments.map((p) => ({
-        ...p,
-        registration: regs.find((r) => r.id === p.registration_id) || null,
-      }))
+      isParentDemo
+        ? mapped.filter((p) => p.registration?.camper?.contact_email === 'demo-parent@filoxenia.com')
+        : mapped
     );
   }
   if (path === '/payments' && method === 'post') {
@@ -603,6 +777,80 @@ export async function handleDemoRequest(config) {
     const member = { id: ++state.nextId, ...body };
     state.staff.push(member);
     return ok(member, 201);
+  }
+
+  if (path === '/activities' && method === 'get') {
+    const filterType = params.get('activity_type');
+    const list = filterType && filterType !== 'all'
+      ? state.activities.filter((a) => a.activity_type === filterType)
+      : state.activities;
+    return ok(list);
+  }
+  if (path === '/activities' && method === 'post') {
+    const group = state.groups.find((g) => g.id === Number(body.group_id)) || null;
+    const item = {
+      id: ++state.nextId,
+      title: body.title,
+      activity_type: body.activity_type || 'general',
+      description: body.description,
+      group_id: body.group_id ? Number(body.group_id) : null,
+      group,
+      posted_at: new Date().toISOString(),
+      author: { name: activeRole === 'admin' ? 'Nikos Nikolaidis' : 'Maria Georgiou', role: activeRole || 'staff' },
+    };
+    state.activities.unshift(item);
+    return ok(item, 201);
+  }
+  if (path === '/activities/postcard' && method === 'post') {
+    const camper = findCamper(body.camper_id);
+    const label = camper ? `${camper.first_name} ${camper.last_name}` : 'Campers & Counselors';
+    const item = {
+      id: ++state.nextId,
+      title: `Type Garden Postcard for ${label}`,
+      activity_type: 'postcard',
+      description: body.note
+        ? `"${body.word || 'FILOXENIA'}" (${body.palette || 'Botanical'}) — ${body.note}`
+        : `Family sent a blooming floral greeting "${body.word || 'FILOXENIA'}" in the ${body.palette || 'Dusk'} palette.`,
+      posted_at: new Date().toISOString(),
+      author: { name: 'Elena Papadopoulos', role: 'parent' },
+    };
+    state.activities.unshift(item);
+    return ok(item, 201);
+  }
+  const actDelMatch = path.match(/^\/activities\/(\d+)$/);
+  if (actDelMatch && method === 'delete') {
+    state.activities = state.activities.filter((a) => a.id !== Number(actDelMatch[1]));
+    return ok({ message: 'Activity removed' });
+  }
+  if (path === '/activities/attendance' && method === 'get') {
+    return ok(
+      isParentDemo
+        ? state.attendance.filter((a) => a.camper?.contact_email === 'demo-parent@filoxenia.com')
+        : state.attendance
+    );
+  }
+  if (path === '/activities/attendance' && method === 'post') {
+    const batch = Array.isArray(body.records)
+      ? body.records
+      : [{ camper_id: body.camper_id, status: body.status || 'present', notes: body.notes }];
+    const group = state.groups.find((g) => g.id === Number(body.group_id)) || null;
+    const created = batch.map((r) => {
+      const rec = {
+        id: ++state.nextId,
+        group_id: body.group_id ? Number(body.group_id) : null,
+        camper_id: Number(r.camper_id),
+        date: body.date || new Date().toISOString(),
+        session_type: body.session_type || 'morning',
+        status: r.status || 'present',
+        notes: r.notes || null,
+        camper: findCamper(r.camper_id),
+        group,
+        recorder: { name: 'Maria Georgiou' },
+      };
+      state.attendance.unshift(rec);
+      return rec;
+    });
+    return ok(created, 201);
   }
 
   return ok([]);

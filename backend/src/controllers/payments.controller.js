@@ -1,17 +1,30 @@
 const prisma = require('../config/db');
 
+const isParent = (req) => String(req.user?.role || '').toLowerCase() === 'parent';
+
 const getPayments = async (req, res) => {
   try {
+    const where = isParent(req)
+      ? {
+          registration: {
+            camper: {
+              contact_email: { equals: req.user?.email || '', mode: 'insensitive' },
+            },
+          },
+        }
+      : {};
+
     const payments = await prisma.payment.findMany({
+      where,
       include: {
         registration: {
-          include: { camper: true, period: true }
+          include: { camper: true, period: true },
         },
         recorder: {
-          select: { name: true }
-        }
+          select: { name: true },
+        },
       },
-      orderBy: { payment_date: 'desc' }
+      orderBy: { payment_date: 'desc' },
     });
     res.json(payments);
   } catch (error) {
@@ -23,7 +36,7 @@ const getPayments = async (req, res) => {
 const createPayment = async (req, res) => {
   try {
     const { registration_id, amount, payment_date, method, note } = req.body;
-    const recorded_by = req.user.id; // From auth middleware
+    const recorded_by = req.user.id;
 
     const payment = await prisma.payment.create({
       data: {
@@ -32,11 +45,11 @@ const createPayment = async (req, res) => {
         payment_date: new Date(payment_date),
         method,
         note,
-        recorded_by
+        recorded_by,
       },
       include: {
-        registration: { include: { camper: true, period: true } }
-      }
+        registration: { include: { camper: true, period: true } },
+      },
     });
 
     res.status(201).json(payment);
@@ -49,21 +62,32 @@ const createPayment = async (req, res) => {
 const getCamperBalance = async (req, res) => {
   try {
     const { camper_id } = req.params;
+    const cid = Number(camper_id);
+
+    const camper = await prisma.camper.findUnique({ where: { id: cid } });
+    if (!camper) return res.status(404).json({ error: 'Camper not found' });
+
+    if (
+      isParent(req) &&
+      (camper.contact_email || '').toLowerCase() !== (req.user?.email || '').toLowerCase()
+    ) {
+      return res.status(403).json({ error: 'Access denied for this camper balance' });
+    }
 
     const registrations = await prisma.registration.findMany({
-      where: { camper_id: Number(camper_id), status: 'enrolled' },
+      where: { camper_id: cid, status: 'enrolled' },
       include: {
         period: true,
-        payments: true
-      }
+        payments: true,
+      },
     });
 
     let totalDue = 0;
     let totalPaid = 0;
 
-    registrations.forEach(reg => {
+    registrations.forEach((reg) => {
       totalDue += parseFloat(reg.period.price);
-      reg.payments.forEach(payment => {
+      reg.payments.forEach((payment) => {
         totalPaid += parseFloat(payment.amount);
       });
     });
@@ -71,7 +95,7 @@ const getCamperBalance = async (req, res) => {
     res.json({
       totalDue,
       totalPaid,
-      balance: totalDue - totalPaid
+      balance: totalDue - totalPaid,
     });
   } catch (error) {
     console.error('Error calculating balance:', error);
@@ -82,5 +106,5 @@ const getCamperBalance = async (req, res) => {
 module.exports = {
   getPayments,
   createPayment,
-  getCamperBalance
+  getCamperBalance,
 };

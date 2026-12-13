@@ -20,8 +20,10 @@ model User {
   payments      Payment[]
   checkin_logs  CheckinLog[]
   food_logs     FoodLog[]
-  incidents     Incident[]
-  safety_checks SafetyCheck[]
+  incidents          Incident[]
+  safety_checks      SafetyCheck[]
+  activity_posts     ActivityPost[]
+  attendance_records AttendanceRecord[]
 
   @@map("users")
 }
@@ -46,8 +48,9 @@ model Camper {
   registrations       Registration[]
   group_memberships   GroupMember[]
   medical_records     MedicalRecord[]
-  notifications       Notification[]
-  incidents           Incident[]
+  notifications      Notification[]
+  incidents          Incident[]
+  attendance_records AttendanceRecord[]
 
   @@index([last_name, first_name])
   @@index([contact_phone])
@@ -68,8 +71,9 @@ model Period {
   capacity         Int
   status           String         @default("active")
 
-  registrations    Registration[]
-  groups           Group[]
+  registrations  Registration[]
+  groups         Group[]
+  activity_posts ActivityPost[]
 
   @@map("periods")
 }
@@ -118,8 +122,10 @@ model Group {
   leader_name   String?
   assistants    String?       // Stored as JSON string for SQLite
 
-  period        Period        @relation(fields: [period_id], references: [id], onDelete: Cascade)
-  members       GroupMember[]
+  period             Period             @relation(fields: [period_id], references: [id], onDelete: Cascade)
+  members            GroupMember[]
+  activity_posts     ActivityPost[]
+  attendance_records AttendanceRecord[]
 
   @@map("groups")
 }
@@ -248,4 +254,39 @@ model SafetyCheck {
   inspector       User?    @relation(fields: [inspector_id], references: [id])
 
   @@map("safety_checks")
+}
+
+model ActivityPost {
+  id            Int      @id @default(autoincrement())
+  title         String
+  activity_type String   // e.g., 'waterfront', 'trail', 'campfire', 'postcard', 'general'
+  description   String
+  group_id      Int?
+  period_id     Int?
+  author_id     Int?
+  posted_at     DateTime @default(now())
+
+  group         Group?   @relation(fields: [group_id], references: [id], onDelete: SetNull)
+  period        Period?  @relation(fields: [period_id], references: [id], onDelete: SetNull)
+  author        User?    @relation(fields: [author_id], references: [id], onDelete: SetNull)
+
+  @@map("camp_activities")
+}
+
+model AttendanceRecord {
+  id           Int      @id @default(autoincrement())
+  group_id     Int?
+  camper_id    Int
+  date         DateTime @default(now())
+  session_type String   @default("morning") // morning, afternoon, evening
+  status       String   @default("present") // present, activity, infirmary, absent
+  notes        String?
+  recorded_by  Int?
+  created_at   DateTime @default(now())
+
+  group        Group?   @relation(fields: [group_id], references: [id], onDelete: SetNull)
+  camper       Camper   @relation(fields: [camper_id], references: [id], onDelete: Cascade)
+  recorder     User?    @relation(fields: [recorded_by], references: [id], onDelete: SetNull)
+
+  @@map("attendance_records")
 }

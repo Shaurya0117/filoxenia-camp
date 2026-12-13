@@ -6,7 +6,7 @@ import {
   ClipboardList, CreditCard, Tent, 
   Stethoscope, LogOut, CheckSquare,
   ShieldAlert, Flame, BookOpen, Utensils,
-  BarChart3, Sparkles, UserCheck
+  BarChart3, Sparkles, UserCheck, Sun
 } from 'lucide-react';
 
 export default function AdminLayout() {
@@ -26,6 +26,7 @@ export default function AdminLayout() {
     { name: 'Staff', path: '/admin/staff', icon: UserCheck },
     { name: 'Medical', path: '/admin/medical', icon: Stethoscope },
     { name: 'Check-in', path: '/admin/checkin', icon: CheckSquare },
+    { name: 'Activities & Roll Call', path: '/admin/activities', icon: Sun },
     { name: 'Food (HACCP)', path: '/admin/food', icon: Utensils },
     { name: 'Incidents', path: '/admin/incidents', icon: ShieldAlert },
     { name: 'Fire Protection', path: '/admin/fire-protection', icon: Flame },
@@ -42,7 +43,7 @@ export default function AdminLayout() {
           <Tent className="w-6 h-6 text-primary" />
           <div>
             <h1 className="text-xl font-bold text-primary">Filoxenia</h1>
-            <p className="text-xs text-muted-foreground mt-1">Admin Panel</p>
+            <p className="text-xs text-muted-foreground mt-1 capitalize">{user?.role || 'Staff'} Panel</p>
           </div>
         </div>
         <nav className="flex-1 overflow-y-auto p-4 space-y-1">

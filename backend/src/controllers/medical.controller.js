@@ -1,12 +1,19 @@
 const prisma = require('../config/db');
 
+const isParent = (req) => String(req.user?.role || '').toLowerCase() === 'parent';
+
 const getMedicalRecords = async (req, res) => {
   try {
+    const where = isParent(req)
+      ? { camper: { contact_email: { equals: req.user?.email || '', mode: 'insensitive' } } }
+      : {};
+
     const records = await prisma.medicalRecord.findMany({
+      where,
       include: {
-        camper: true
+        camper: true,
       },
-      orderBy: { submitted_at: 'desc' }
+      orderBy: { submitted_at: 'desc' },
     });
     res.json(records);
   } catch (error) {
@@ -18,10 +25,20 @@ const getMedicalRecords = async (req, res) => {
 const createOrUpdateMedicalRecord = async (req, res) => {
   try {
     const { camper_id, allergies, conditions, medications, emergency_contact, emergency_phone } = req.body;
-    
-    // Check if record exists
+    const cid = Number(camper_id);
+
+    const camper = await prisma.camper.findUnique({ where: { id: cid } });
+    if (!camper) return res.status(404).json({ error: 'Camper not found' });
+
+    if (
+      isParent(req) &&
+      (camper.contact_email || '').toLowerCase() !== (req.user?.email || '').toLowerCase()
+    ) {
+      return res.status(403).json({ error: 'Access denied for this camper medical record' });
+    }
+
     const existingRecord = await prisma.medicalRecord.findFirst({
-      where: { camper_id: Number(camper_id) }
+      where: { camper_id: cid },
     });
 
     let record;
@@ -30,26 +47,28 @@ const createOrUpdateMedicalRecord = async (req, res) => {
         where: { id: existingRecord.id },
         data: {
           allergies,
-          conditions: conditions ? JSON.stringify(conditions) : "[]",
+          conditions: conditions ? JSON.stringify(conditions) : '[]',
           medications,
           emergency_contact,
           emergency_phone,
           status: 'parent_submitted',
-          submitted_at: new Date()
-        }
+          submitted_at: new Date(),
+        },
+        include: { camper: true },
       });
     } else {
       record = await prisma.medicalRecord.create({
         data: {
-          camper_id: Number(camper_id),
+          camper_id: cid,
           allergies,
-          conditions: conditions ? JSON.stringify(conditions) : "[]",
+          conditions: conditions ? JSON.stringify(conditions) : '[]',
           medications,
           emergency_contact,
           emergency_phone,
           status: 'parent_submitted',
-          submitted_at: new Date()
-        }
+          submitted_at: new Date(),
+        },
+        include: { camper: true },
       });
     }
 
@@ -63,11 +82,12 @@ const createOrUpdateMedicalRecord = async (req, res) => {
 const reviewMedicalRecord = async (req, res) => {
   try {
     const { id } = req.params;
-    const { status } = req.body; // e.g., doctor_reviewed
+    const { status } = req.body;
 
     const record = await prisma.medicalRecord.update({
       where: { id: Number(id) },
-      data: { status }
+      data: { status },
+      include: { camper: true },
     });
 
     res.json(record);
@@ -80,5 +100,5 @@ const reviewMedicalRecord = async (req, res) => {
 module.exports = {
   getMedicalRecords,
   createOrUpdateMedicalRecord,
-  reviewMedicalRecord
+  reviewMedicalRecord,
 };

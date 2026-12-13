@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../lib/api';
-import { Users, Tent, DollarSign, Activity, Megaphone, Loader2, Trash2, ArrowUpRight } from 'lucide-react';
+import { Users, Tent, DollarSign, Activity, Megaphone, Loader2, Trash2, ArrowUpRight, BellRing } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import toast from 'react-hot-toast';
 
@@ -19,6 +19,7 @@ export default function Dashboard() {
   const [broadcastTitle, setBroadcastTitle] = useState('');
   const [broadcastMsg, setBroadcastMsg] = useState('');
   const [broadcasting, setBroadcasting] = useState(false);
+  const [sendingReminders, setSendingReminders] = useState(false);
 
   const fetchDashboardData = async () => {
     try {
@@ -128,6 +129,18 @@ export default function Dashboard() {
     }
   };
 
+  const handleDispatchReminders = async () => {
+    setSendingReminders(true);
+    try {
+      const res = await api.post('/notifications/reminders', { category: 'all' });
+      toast.success(res.data?.message || 'Dispatched pending medical & payment reminders');
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to send reminders');
+    } finally {
+      setSendingReminders(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="p-8 flex items-center gap-2 text-gray-500">
@@ -144,6 +157,21 @@ export default function Dashboard() {
           <p className="text-gray-500 mt-1">Welcome to the Filoxenia Command Center.</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={handleDispatchReminders}
+            disabled={sendingReminders}
+            className="px-4 py-2 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-sm font-medium hover:bg-amber-100 transition flex items-center gap-1.5 disabled:opacity-50"
+          >
+            {sendingReminders ? <Loader2 className="w-4 h-4 animate-spin" /> : <BellRing className="w-4 h-4" />}
+            Send Medical/Fee Reminders
+          </button>
+          <Link
+            to="/admin/activities"
+            className="px-4 py-2 rounded-lg border border-gray-200 bg-white text-gray-700 text-sm font-medium hover:bg-gray-50 transition"
+          >
+            Activities &amp; Roll Call
+          </Link>
           <Link
             to="/admin/checkin"
             className="px-4 py-2 rounded-lg bg-[#1a2b4c] text-white text-sm font-medium hover:bg-[#0f1930] transition"

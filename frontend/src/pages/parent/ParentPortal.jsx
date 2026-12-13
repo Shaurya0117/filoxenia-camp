@@ -27,10 +27,20 @@ import {
   Download,
   Bot,
   Send,
+  BellRing,
+  Sun,
+  Waves,
+  Trees,
+  Flame,
+  Heart,
+  Flower2,
+  Edit3,
+  XCircle,
 } from 'lucide-react';
 import mainBg from '../../assets/main-bg.jpg';
 import NotificationsTicker from '../../components/NotificationsTicker';
 import TypeGarden from '../../components/TypeGarden';
+import QrPassModal from '../../components/QrPassModal';
 
 const PACKING_ITEMS = [
   { id: 'swim', label: 'Swimwear & Aegean goggles' },
@@ -48,13 +58,28 @@ export default function ParentPortal() {
   const [periods, setPeriods] = useState([]);
   const [payments, setPayments] = useState([]);
   const [balances, setBalances] = useState({});
+  const [medicalRecords, setMedicalRecords] = useState([]);
+  const [reminders, setReminders] = useState([]);
+  const [activities, setActivities] = useState([]);
+  const [attendance, setAttendance] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
-  const [activeView, setActiveView] = useState('overview'); // overview | packing | billing
+  const [activeView, setActiveView] = useState('overview'); // overview | moments | packing | billing
   const [selectedMedicalCamper, setSelectedMedicalCamper] = useState(null);
   const [selectedDetailCamper, setSelectedDetailCamper] = useState(null);
   const [selectedPassCamper, setSelectedPassCamper] = useState(null);
+  const [editingDetails, setEditingDetails] = useState(false);
+  const [editForm, setEditForm] = useState({
+    contact_phone: '',
+    address: '',
+    father_name: '',
+    mother_name: '',
+    period_id: '',
+    overnight_type: 'camp',
+  });
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [cancellingReg, setCancellingReg] = useState(false);
   const [medicalSubmitting, setMedicalSubmitting] = useState(false);
   const [submittedMedicalIds, setSubmittedMedicalIds] = useState({});
   const [showRegisterModal, setShowRegisterModal] = useState(false);
@@ -83,17 +108,30 @@ export default function ParentPortal() {
 
   const fetchPortalData = async () => {
     try {
-      const [campersRes, periodsRes, regsRes, paymentsRes] = await Promise.allSettled([
+      const [
+        campersRes,
+        periodsRes,
+        regsRes,
+        paymentsRes,
+        medRes,
+        remRes,
+        actRes,
+        attRes,
+      ] = await Promise.allSettled([
         api.get('/campers'),
         api.get('/periods'),
         api.get('/registrations'),
         api.get('/payments'),
+        api.get('/medical'),
+        api.get('/notifications/reminders'),
+        api.get('/activities'),
+        api.get('/activities/attendance'),
       ]);
 
       let camperList = [];
       if (campersRes.status === 'fulfilled') {
         const list = campersRes.value.data?.campers || campersRes.value.data || [];
-        camperList = Array.isArray(list) ? list.slice(0, 6) : [];
+        camperList = Array.isArray(list) ? list : [];
         setChildren(camperList);
       } else {
         toast.error('Failed to load campers');
@@ -110,6 +148,22 @@ export default function ParentPortal() {
 
       if (paymentsRes.status === 'fulfilled' && Array.isArray(paymentsRes.value.data)) {
         setPayments(paymentsRes.value.data);
+      }
+
+      if (medRes.status === 'fulfilled' && Array.isArray(medRes.value.data)) {
+        setMedicalRecords(medRes.value.data);
+      }
+
+      if (remRes.status === 'fulfilled') {
+        setReminders(remRes.value.data?.reminders || []);
+      }
+
+      if (actRes.status === 'fulfilled' && Array.isArray(actRes.value.data)) {
+        setActivities(actRes.value.data);
+      }
+
+      if (attRes.status === 'fulfilled' && Array.isArray(attRes.value.data)) {
+        setAttendance(attRes.value.data);
       }
 
       if (camperList.length > 0) {
@@ -152,6 +206,78 @@ export default function ParentPortal() {
 
   const getCamperRegistration = (camperId) =>
     registrations.find((r) => r.camper_id === camperId) || null;
+
+  const getCamperMedical = (camperId) =>
+    medicalRecords.find((m) => m.camper_id === camperId) || null;
+
+  const openCamperDetails = (child) => {
+    const reg = getCamperRegistration(child.id);
+    setSelectedDetailCamper(child);
+    setEditingDetails(false);
+    setEditForm({
+      contact_phone: child.contact_phone || '',
+      address: child.address || '',
+      father_name: child.father_name || '',
+      mother_name: child.mother_name || '',
+      period_id: reg?.period_id ? String(reg.period_id) : '',
+      overnight_type: reg?.overnight_type || 'camp',
+    });
+  };
+
+  const handleSaveDetails = async (e) => {
+    e.preventDefault();
+    if (!selectedDetailCamper) return;
+    setSavingEdit(true);
+    try {
+      await api.put(`/campers/${selectedDetailCamper.id}`, {
+        contact_phone: editForm.contact_phone,
+        address: editForm.address,
+        father_name: editForm.father_name,
+        mother_name: editForm.mother_name,
+      });
+      const reg = getCamperRegistration(selectedDetailCamper.id);
+      if (reg && (editForm.period_id || editForm.overnight_type)) {
+        await api.put(`/registrations/${reg.id}/parent`, {
+          period_id: editForm.period_id ? Number(editForm.period_id) : undefined,
+          overnight_type: editForm.overnight_type,
+        });
+      }
+      toast.success('Camper profile & registration updated!');
+      setEditingDetails(false);
+      setSelectedDetailCamper(null);
+      fetchPortalData();
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to update registration details');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleCancelRegistration = async (reg) => {
+    if (!reg) return;
+    if (!window.confirm('Cancel this camper registration for the selected 2026 period?')) return;
+    setCancellingReg(true);
+    try {
+      await api.put(`/registrations/${reg.id}/cancel`);
+      toast.success('Registration cancelled.');
+      setSelectedDetailCamper(null);
+      fetchPortalData();
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to cancel registration');
+    } finally {
+      setCancellingReg(false);
+    }
+  };
+
+  const handleSendPostcard = async (payload) => {
+    try {
+      const res = await api.post('/activities/postcard', payload);
+      setActivities((prev) => [res.data, ...prev]);
+      toast.success('Floral Type Garden postcard sent to cabin feed!');
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to send postcard');
+    }
+  };
 
   const getAgeLabel = (dob) => {
     if (!dob) return '';
@@ -301,6 +427,7 @@ export default function ParentPortal() {
       setSubmittedMedicalIds((prev) => ({ ...prev, [selectedMedicalCamper.id]: true }));
       toast.success('Medical record submitted securely!');
       setSelectedMedicalCamper(null);
+      fetchPortalData();
     } catch (err) {
       toast.error('Failed to submit medical record');
     } finally {
@@ -365,6 +492,17 @@ export default function ParentPortal() {
               }`}
             >
               Overview
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView('moments')}
+              className={`px-3.5 py-1.5 rounded-full text-sm transition ${
+                activeView === 'moments'
+                  ? 'font-semibold bg-white text-[#161616] shadow-sm'
+                  : 'font-medium text-[#161616]/65 hover:text-[#161616] hover:bg-black/5'
+              }`}
+            >
+              Camp Moments
             </button>
             <button
               type="button"
@@ -449,6 +587,16 @@ export default function ParentPortal() {
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
+                setActiveView('moments');
+              }}
+              className="text-left px-3 py-2 rounded-xl hover:bg-black/5"
+            >
+              Camp Moments
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
                 setActiveView('packing');
               }}
               className="text-left px-3 py-2 rounded-xl hover:bg-black/5"
@@ -522,6 +670,15 @@ export default function ParentPortal() {
               >
                 2026 Periods <ArrowUpRight className="w-4 h-4 text-[#3f7d4e]" />
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  document.getElementById('type-garden-section')?.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="bg-white/75 hover:bg-white text-[#161616] border border-black/10 px-4 py-3 rounded-full text-sm font-medium shadow-sm transition flex items-center gap-1.5"
+              >
+                <Flower2 className="w-4 h-4 text-[#3f7d4e]" /> Type Garden
+              </button>
             </div>
           </div>
 
@@ -547,7 +704,51 @@ export default function ParentPortal() {
 
         {/* VIEW 1: OVERVIEW */}
         {activeView === 'overview' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 opacity-0-start animate-fade-in-up delay-300">
+          <div className="space-y-6 opacity-0-start animate-fade-in-up delay-300">
+            {reminders.length > 0 && (
+              <div className="bg-amber-50/90 backdrop-blur-xl border border-amber-200/80 rounded-3xl p-4 sm:p-5 shadow-sm">
+                <div className="flex items-center gap-2 text-amber-900 font-semibold text-sm mb-2.5">
+                  <BellRing className="w-4 h-4 text-amber-600" />
+                  <span>Action Reminders ({reminders.length})</span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {reminders.map((rem) => {
+                    const targetCamper = children.find((c) => c.id === rem.camper_id);
+                    return (
+                      <div
+                        key={rem.id}
+                        className="bg-white/95 border border-amber-200/70 rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div>
+                          <p className="font-semibold text-[#161616]">{rem.title}</p>
+                          <p className="text-[#161616]/65 mt-0.5">{rem.message}</p>
+                        </div>
+                        {rem.category === 'medical' && targetCamper && (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedMedicalCamper(targetCamper)}
+                            className="px-3 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold whitespace-nowrap transition"
+                          >
+                            Update Form
+                          </button>
+                        )}
+                        {rem.category === 'payment' && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveView('billing')}
+                            className="px-3 py-1.5 rounded-full bg-[#3f7d4e]/15 hover:bg-[#3f7d4e]/25 text-[#3f7d4e] font-semibold whitespace-nowrap transition"
+                          >
+                            View Balance
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Left 7 Cols: Your Campers */}
             <div className="lg:col-span-7 bg-white/85 backdrop-blur-xl border border-white/90 rounded-3xl p-6 shadow-[0_24px_54px_-24px_rgba(15,23,42,0.28)]">
               <div className="flex items-center justify-between mb-5">
@@ -594,9 +795,11 @@ export default function ParentPortal() {
                   children.map((child) => {
                     const reg = getCamperRegistration(child.id);
                     const bal = balances[child.id];
+                    const med = getCamperMedical(child.id);
                     const age = getAgeLabel(child.dob);
                     const initials = `${(child.first_name || 'C')[0]}${(child.last_name || '')[0] || ''}`.toUpperCase();
-                    const medicalSaved = Boolean(submittedMedicalIds[child.id]);
+                    const medicalSaved = Boolean(submittedMedicalIds[child.id]) || med?.status === 'parent_submitted';
+                    const medicalCleared = med?.status === 'doctor_reviewed';
                     const packed = getPackedCount(child.id);
 
                     return (
@@ -622,13 +825,25 @@ export default function ParentPortal() {
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2">
-                            {medicalSaved && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            {medicalCleared ? (
                               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                <CheckCircle2 className="w-3 h-3" /> Form Saved
+                                <CheckCircle2 className="w-3 h-3" /> Cleared
+                              </span>
+                            ) : medicalSaved ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                <CheckCircle2 className="w-3 h-3" /> Awaiting Doctor
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                                Medical Needed
                               </span>
                             )}
-                            <span className="px-3 py-1 rounded-full text-[11px] font-bold tracking-wider bg-[#3f7d4e]/15 text-[#3f7d4e] border border-[#3f7d4e]/20">
+                            <span className={`px-3 py-1 rounded-full text-[11px] font-bold tracking-wider border ${
+                              reg?.status === 'cancelled'
+                                ? 'bg-gray-100 text-gray-500 border-gray-200'
+                                : 'bg-[#3f7d4e]/15 text-[#3f7d4e] border-[#3f7d4e]/20'
+                            }`}>
                               {reg?.status ? reg.status.toUpperCase() : 'ENROLLED'}
                             </span>
                           </div>
@@ -661,7 +876,7 @@ export default function ParentPortal() {
                         <div className="grid grid-cols-3 gap-2">
                           <button
                             type="button"
-                            onClick={() => setSelectedDetailCamper(child)}
+                            onClick={() => openCamperDetails(child)}
                             className="py-2.5 px-2.5 rounded-xl bg-[#efefee]/85 hover:bg-[#e5e5e3] text-[#161616] text-xs font-semibold transition flex items-center justify-center gap-1.5"
                           >
                             <ClipboardList className="w-3.5 h-3.5 text-[#161616]/70" /> Details
@@ -767,6 +982,88 @@ export default function ParentPortal() {
                   </a>
                 </div>
               </div>
+            </div>
+            </div>
+          </div>
+        )}
+
+        {/* VIEW 1B: CAMP MOMENTS & ATTENDANCE */}
+        {activeView === 'moments' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-fade-in-up">
+            <div className="lg:col-span-7 bg-white/85 backdrop-blur-xl border border-white/90 rounded-3xl p-6 shadow-[0_24px_54px_-24px_rgba(15,23,42,0.28)] space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-[#3f7d4e]/15 text-[#3f7d4e] flex items-center justify-center">
+                  <Sun className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-2xl italic text-[#161616] leading-none" style={{ fontFamily: "'Instrument Serif', serif" }}>
+                    Daily Camp Moments &amp; Postcards
+                  </h2>
+                  <p className="text-xs text-[#161616]/55 mt-1">Updates shared by Filoxenia counselors &amp; your floral cabin notes</p>
+                </div>
+              </div>
+
+              {activities.length === 0 ? (
+                <p className="text-sm text-[#161616]/65 py-6">No daily cabin moments posted yet.</p>
+              ) : (
+                <div className="space-y-3">
+                  {activities.map((item) => {
+                    const iconEl =
+                      item.activity_type === 'waterfront' ? <Waves className="w-3.5 h-3.5 text-sky-600" /> :
+                      item.activity_type === 'trail' ? <Trees className="w-3.5 h-3.5 text-emerald-600" /> :
+                      item.activity_type === 'campfire' ? <Flame className="w-3.5 h-3.5 text-amber-600" /> :
+                      item.activity_type === 'postcard' ? <Heart className="w-3.5 h-3.5 text-rose-600" /> :
+                      <Sun className="w-3.5 h-3.5 text-[#3f7d4e]" />;
+                    return (
+                      <div key={item.id} className="rounded-2xl bg-white/95 border border-black/[0.06] p-4 space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#efefee] text-[#161616]/75">
+                            {iconEl} {item.activity_type || 'update'}
+                          </span>
+                          <span className="text-[11px] text-[#161616]/50">
+                            {item.posted_at ? new Date(item.posted_at).toLocaleString() : ''}
+                          </span>
+                        </div>
+                        <h3 className="text-sm font-semibold text-[#161616]">{item.title}</h3>
+                        <p className="text-xs text-[#161616]/70 leading-relaxed">{item.description}</p>
+                        {item.author?.name && (
+                          <p className="text-[11px] text-[#3f7d4e] font-medium">Posted by {item.author.name}</p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="lg:col-span-5 bg-white/85 backdrop-blur-xl border border-white/90 rounded-3xl p-6 shadow-[0_24px_54px_-24px_rgba(15,23,42,0.28)] space-y-4">
+              <div>
+                <h2 className="text-2xl italic text-[#161616] leading-none" style={{ fontFamily: "'Instrument Serif', serif" }}>
+                  Counselor Roll Call
+                </h2>
+                <p className="text-xs text-[#161616]/55 mt-1">Latest daily attendance check-ins for your campers</p>
+              </div>
+              {attendance.length === 0 ? (
+                <p className="text-sm text-[#161616]/65 py-6">No roll call updates logged yet.</p>
+              ) : (
+                <div className="space-y-2.5">
+                  {attendance.map((rec) => (
+                    <div key={rec.id} className="rounded-2xl bg-white/95 border border-black/[0.06] p-3.5 flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-[#161616]">
+                          {rec.camper ? `${rec.camper.first_name} ${rec.camper.last_name}` : 'Camper'}
+                        </p>
+                        <p className="text-xs text-[#161616]/60 mt-0.5">
+                          {rec.session_type || 'Morning'} · {rec.notes || 'Session check-in'}
+                        </p>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase bg-[#3f7d4e]/15 text-[#3f7d4e]">
+                        {rec.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -949,65 +1246,17 @@ export default function ParentPortal() {
         )}
 
         {/* TYPE GARDEN — Botanical Studio below Parent Portal features */}
-        <TypeGarden initialWord="FILOXENIA" />
+        <TypeGarden initialWord="FILOXENIA" campers={children} onSendPostcard={handleSendPostcard} />
       </main>
 
-      {/* Check-In Pass Modal */}
+      {/* Scannable QR Check-In Pass & Printable Badge Modal */}
       {selectedPassCamper && (
-        <div
-          className="fixed inset-0 bg-black/55 backdrop-blur-sm flex items-center justify-center z-50 p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setSelectedPassCamper(null);
-          }}
-        >
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden text-[#161616]">
-            <div className="p-6 bg-[#161616] text-white flex justify-between items-start">
-              <div>
-                <p className="text-[11px] uppercase tracking-[0.14em] text-[#86efac] font-semibold">
-                  Aegean Gulf Gate Pass
-                </p>
-                <h2
-                  className="text-2xl italic mt-1"
-                  style={{ fontFamily: "'Instrument Serif', serif" }}
-                >
-                  {selectedPassCamper.first_name} {selectedPassCamper.last_name}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedPassCamper(null)}
-                className="p-1.5 hover:bg-white/10 rounded-full transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-6 text-center space-y-4">
-              <div className="mx-auto w-28 h-28 rounded-2xl bg-[#efefee] border border-black/10 flex items-center justify-center">
-                <QrCode className="w-16 h-16 text-[#161616]" />
-              </div>
-              <div>
-                <p className="text-xs text-[#161616]/55 uppercase tracking-wider font-semibold">Registration Code</p>
-                <p className="text-lg font-mono font-bold text-[#161616] mt-1">
-                  {getCamperRegistration(selectedPassCamper.id)?.registration_code || `FX-CAMPER-${selectedPassCamper.id}`}
-                </p>
-              </div>
-              <p className="text-xs text-[#161616]/65 leading-relaxed">
-                Present this code to camp counselors during drop-off (08:30–11:00) for rapid arrival check-in.
-              </p>
-              <button
-                type="button"
-                onClick={() =>
-                  handleCopyCode(
-                    getCamperRegistration(selectedPassCamper.id)?.registration_code || `FX-CAMPER-${selectedPassCamper.id}`
-                  )
-                }
-                className="w-full py-2.5 rounded-full bg-[#3f7d4e] text-white text-sm font-semibold hover:bg-[#336640] transition flex items-center justify-center gap-2"
-              >
-                <Copy className="w-4 h-4" /> Copy Check-In Code
-              </button>
-            </div>
-          </div>
-        </div>
+        <QrPassModal
+          camper={selectedPassCamper}
+          registration={getCamperRegistration(selectedPassCamper.id)}
+          onClose={() => setSelectedPassCamper(null)}
+          onCopyCode={handleCopyCode}
+        />
       )}
 
       {/* Parent Camp Assistant Modal */}
@@ -1291,7 +1540,7 @@ export default function ParentPortal() {
         </div>
       )}
 
-      {/* Camper Details Modal */}
+      {/* Camper Details / Edit & Cancel Modal */}
       {selectedDetailCamper && (
         <div
           className="fixed inset-0 bg-black/55 backdrop-blur-sm flex items-center justify-center z-50 p-4"
@@ -1299,7 +1548,7 @@ export default function ParentPortal() {
             if (e.target === e.currentTarget) setSelectedDetailCamper(null);
           }}
         >
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden text-[#161616]">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto text-[#161616]">
             <div className="p-6 border-b flex justify-between items-center bg-[#efefee]/70">
               <div>
                 <h2
@@ -1318,58 +1567,173 @@ export default function ParentPortal() {
                 <X className="w-5 h-5 text-gray-600" />
               </button>
             </div>
-            <div className="p-6 space-y-3.5 text-sm">
-              <div className="flex justify-between py-2 border-b border-black/5">
-                <span className="text-[#161616]/55 font-medium">Date of Birth</span>
-                <span className="font-semibold">{new Date(selectedDetailCamper.dob).toLocaleDateString()}</span>
-              </div>
-              <div className="flex justify-between py-2 border-b border-black/5">
-                <span className="text-[#161616]/55 font-medium">Gender</span>
-                <span className="font-semibold">{selectedDetailCamper.gender || 'Not specified'}</span>
-              </div>
-              {getCamperRegistration(selectedDetailCamper.id) && (
-                <>
+
+            {editingDetails ? (
+              <form onSubmit={handleSaveDetails} className="p-6 space-y-4 text-sm">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label className="text-xs font-bold uppercase text-[#161616]/60">Mother&apos;s Name</label>
+                    <input
+                      value={editForm.mother_name}
+                      onChange={(e) => setEditForm({ ...editForm, mother_name: e.target.value })}
+                      className="mt-1 w-full p-2.5 border rounded-xl text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold uppercase text-[#161616]/60">Father&apos;s Name</label>
+                    <input
+                      value={editForm.father_name}
+                      onChange={(e) => setEditForm({ ...editForm, father_name: e.target.value })}
+                      className="mt-1 w-full p-2.5 border rounded-xl text-sm"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label className="text-xs font-bold uppercase text-[#161616]/60">Emergency Phone</label>
+                    <input
+                      value={editForm.contact_phone}
+                      onChange={(e) => setEditForm({ ...editForm, contact_phone: e.target.value })}
+                      placeholder="+30 694..."
+                      className="mt-1 w-full p-2.5 border rounded-xl text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold uppercase text-[#161616]/60">Camp Stay Option</label>
+                    <select
+                      value={editForm.overnight_type}
+                      onChange={(e) => setEditForm({ ...editForm, overnight_type: e.target.value })}
+                      className="mt-1 w-full p-2.5 border rounded-xl text-sm bg-white"
+                    >
+                      <option value="camp">Overnight Cabin Stay</option>
+                      <option value="day">Day Camper Only</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className="text-xs font-bold uppercase text-[#161616]/60">Home Address</label>
+                  <input
+                    value={editForm.address}
+                    onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
+                    className="mt-1 w-full p-2.5 border rounded-xl text-sm"
+                  />
+                </div>
+                {getCamperRegistration(selectedDetailCamper.id) && (
+                  <div>
+                    <label className="text-xs font-bold uppercase text-[#161616]/60">Assigned Period</label>
+                    <select
+                      value={editForm.period_id}
+                      onChange={(e) => setEditForm({ ...editForm, period_id: e.target.value })}
+                      className="mt-1 w-full p-2.5 border rounded-xl text-sm bg-white"
+                    >
+                      {periods.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                <div className="pt-3 border-t flex justify-end gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setEditingDetails(false)}
+                    className="px-4 py-2 rounded-full text-sm font-medium text-gray-600 hover:bg-black/5"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingEdit}
+                    className="px-6 py-2 rounded-full text-sm font-semibold bg-[#3f7d4e] text-white hover:bg-[#336640] disabled:opacity-50"
+                  >
+                    {savingEdit ? 'Saving...' : 'Save Changes'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <>
+                <div className="p-6 space-y-3.5 text-sm">
                   <div className="flex justify-between py-2 border-b border-black/5">
-                    <span className="text-[#161616]/55 font-medium">Session</span>
-                    <span className="font-semibold">
-                      {getCamperRegistration(selectedDetailCamper.id).period?.name || '2026 Session'}
+                    <span className="text-[#161616]/55 font-medium">Date of Birth</span>
+                    <span className="font-semibold">{new Date(selectedDetailCamper.dob).toLocaleDateString()}</span>
+                  </div>
+                  <div className="flex justify-between py-2 border-b border-black/5">
+                    <span className="text-[#161616]/55 font-medium">Gender</span>
+                    <span className="font-semibold">{selectedDetailCamper.gender || 'Not specified'}</span>
+                  </div>
+                  <div className="flex justify-between py-2 border-b border-black/5">
+                    <span className="text-[#161616]/55 font-medium">Emergency Phone</span>
+                    <span className="font-semibold">{selectedDetailCamper.contact_phone || 'Not set'}</span>
+                  </div>
+                  <div className="flex justify-between py-2 border-b border-black/5">
+                    <span className="text-[#161616]/55 font-medium">Address</span>
+                    <span className="font-semibold text-right">{selectedDetailCamper.address || 'Not set'}</span>
+                  </div>
+                  {getCamperRegistration(selectedDetailCamper.id) && (
+                    <>
+                      <div className="flex justify-between py-2 border-b border-black/5">
+                        <span className="text-[#161616]/55 font-medium">Session</span>
+                        <span className="font-semibold">
+                          {getCamperRegistration(selectedDetailCamper.id).period?.name || '2026 Session'}
+                        </span>
+                      </div>
+                      {getCamperRegistration(selectedDetailCamper.id).registration_code && (
+                        <div className="flex justify-between py-2 border-b border-black/5">
+                          <span className="text-[#161616]/55 font-medium">Check-In Code</span>
+                          <span className="font-mono text-xs px-2.5 py-0.5 rounded-md bg-gray-100 font-semibold">
+                            {getCamperRegistration(selectedDetailCamper.id).registration_code}
+                          </span>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  <div className="flex justify-between py-2">
+                    <span className="text-[#161616]/55 font-medium">Status</span>
+                    <span className="px-3 py-0.5 rounded-full text-xs font-bold bg-[#3f7d4e]/15 text-[#3f7d4e]">
+                      {(getCamperRegistration(selectedDetailCamper.id)?.status || 'ENROLLED').toUpperCase()}
                     </span>
                   </div>
-                  {getCamperRegistration(selectedDetailCamper.id).registration_code && (
-                    <div className="flex justify-between py-2 border-b border-black/5">
-                      <span className="text-[#161616]/55 font-medium">Check-In Code</span>
-                      <span className="font-mono text-xs px-2.5 py-0.5 rounded-md bg-gray-100 font-semibold">
-                        {getCamperRegistration(selectedDetailCamper.id).registration_code}
-                      </span>
-                    </div>
+                </div>
+                <div className="p-5 bg-[#efefee]/50 border-t flex flex-wrap items-center justify-between gap-2.5">
+                  {getCamperRegistration(selectedDetailCamper.id) &&
+                  getCamperRegistration(selectedDetailCamper.id).status !== 'cancelled' ? (
+                    <button
+                      type="button"
+                      disabled={cancellingReg}
+                      onClick={() => handleCancelRegistration(getCamperRegistration(selectedDetailCamper.id))}
+                      className="px-4 py-2 rounded-full text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 flex items-center gap-1.5 transition"
+                    >
+                      <XCircle className="w-3.5 h-3.5" />
+                      {cancellingReg ? 'Cancelling...' : 'Cancel Registration'}
+                    </button>
+                  ) : (
+                    <span />
                   )}
-                </>
-              )}
-              <div className="flex justify-between py-2">
-                <span className="text-[#161616]/55 font-medium">Status</span>
-                <span className="px-3 py-0.5 rounded-full text-xs font-bold bg-[#3f7d4e]/15 text-[#3f7d4e]">ENROLLED</span>
-              </div>
-            </div>
-            <div className="p-6 bg-[#efefee]/50 border-t flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setSelectedDetailCamper(null)}
-                className="px-5 py-2.5 rounded-full text-sm font-medium text-gray-600 hover:bg-black/5 transition"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const camper = selectedDetailCamper;
-                  setSelectedDetailCamper(null);
-                  setSelectedMedicalCamper(camper);
-                }}
-                className="px-6 py-2.5 rounded-full text-sm font-semibold bg-[#3f7d4e] text-white hover:bg-[#336640] transition"
-              >
-                Update Medical Form
-              </button>
-            </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingDetails(true)}
+                      className="px-4 py-2 rounded-full text-xs font-semibold bg-white border border-black/15 text-[#161616] hover:bg-gray-50 flex items-center gap-1.5 transition"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" /> Edit Contacts
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const camper = selectedDetailCamper;
+                        setSelectedDetailCamper(null);
+                        setSelectedMedicalCamper(camper);
+                      }}
+                      className="px-5 py-2 rounded-full text-xs font-semibold bg-[#3f7d4e] text-white hover:bg-[#336640] transition"
+                    >
+                      Medical Form
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}

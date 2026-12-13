@@ -12,7 +12,7 @@ router.get('/', getCampers);
 router.get('/:id', getCamperById);
 router.post('/', roleCheck(['admin', 'staff']), createCamper);
 router.post('/enroll', enrollCamper);
-router.put('/:id', roleCheck(['admin', 'staff']), updateCamper);
+router.put('/:id', roleCheck(['admin', 'staff', 'parent']), updateCamper);
 router.delete('/:id', roleCheck(['admin']), deleteCamper);
 
 module.exports = router;

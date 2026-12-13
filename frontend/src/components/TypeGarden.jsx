@@ -867,7 +867,7 @@ function renderScene(st, ctx, w, h, now, isExport = false) {
   }
 }
 
-export default function TypeGarden({ initialWord = 'FILOXENIA' }) {
+export default function TypeGarden({ initialWord = 'FILOXENIA', campers = [], onSendPostcard = null }) {
   const appRef = useRef(null);
   const canvasRef = useRef(null);
   const inputRef = useRef(null);
@@ -876,6 +876,9 @@ export default function TypeGarden({ initialWord = 'FILOXENIA' }) {
   const [presetId, setPresetId] = useState('breathe');
   const [mode, setMode] = useState('type');
   const [viewportH, setViewportH] = useState(null);
+  const [selectedChildId, setSelectedChildId] = useState('');
+  const [postcardNote, setPostcardNote] = useState('');
+  const [sendingPostcard, setSendingPostcard] = useState(false);
 
   const stateRef = useRef({
     letters: [],
@@ -1386,8 +1389,61 @@ export default function TypeGarden({ initialWord = 'FILOXENIA' }) {
     }
   };
 
+  const getCurrentLivingWord = () =>
+    stateRef.current.letters
+      .filter((l) => l.died === null)
+      .map((l) => l.char)
+      .join('')
+      .trim();
+
+  const bloomWord = (word, camperId = '') => {
+    const st = stateRef.current;
+    const clean = String(word || 'FILOXENIA').slice(0, 18).toUpperCase();
+    const t0 = performance.now();
+    st.letters = clean.split('').map((ch, idx) => ({
+      id: st.nextId++,
+      char: ch,
+      isSpace: ch === ' ',
+      seed: 100 + idx * 53 + ch.charCodeAt(0) + Math.floor(t0 % 97),
+      born: st.reducedMotion ? t0 - GROW_MS : t0 + idx * 75,
+      died: null,
+      cut: ch === ' ',
+      x: 0,
+      y: 0,
+      lineIndex: 0,
+      advance: 0,
+      cache: null,
+    }));
+    const synced = SENTINEL + clean;
+    if (inputRef.current) inputRef.current.value = synced;
+    st.lastInputVal = synced;
+    st.layoutDirty = true;
+    st.needsStaticDraw = true;
+    redrawIfReduced();
+    setSelectedChildId(camperId ? String(camperId) : '');
+  };
+
+  const handlePostcardSubmit = async (e) => {
+    e.preventDefault();
+    if (!onSendPostcard) return;
+    setSendingPostcard(true);
+    try {
+      const word = getCurrentLivingWord() || 'FILOXENIA';
+      const targetId = selectedChildId || (campers[0]?.id ? String(campers[0].id) : '');
+      await onSendPostcard({
+        word,
+        palette: activePalette[0],
+        camper_id: targetId ? Number(targetId) : null,
+        note: postcardNote.trim(),
+      });
+      setPostcardNote('');
+    } finally {
+      setSendingPostcard(false);
+    }
+  };
+
   return (
-    <section className="tg-section" aria-label="Type Garden Botanical Studio">
+    <section id="type-garden-section" className="tg-section" aria-label="Type Garden Botanical Studio">
       <div
         id="tg-app"
         ref={appRef}
@@ -1541,6 +1597,63 @@ export default function TypeGarden({ initialWord = 'FILOXENIA' }) {
           </div>
         )}
       </div>
+
+      {(campers.length > 0 || onSendPostcard) && (
+        <div className="tg-postcard-bar">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#161616]/55 mr-1">
+              Bloom Child Name:
+            </span>
+            <button
+              type="button"
+              onClick={() => bloomWord('FILOXENIA', '')}
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition ${
+                selectedChildId === ''
+                  ? 'bg-[#161616] text-white'
+                  : 'bg-black/5 hover:bg-black/10 text-[#161616]'
+              }`}
+            >
+              Filoxenia
+            </button>
+            {campers.map((c) => {
+              const isSelected = String(c.id) === selectedChildId;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => bloomWord(c.first_name || 'CAMPER', c.id)}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold transition ${
+                    isSelected
+                      ? 'bg-[#3f7d4e] text-white'
+                      : 'bg-[#3f7d4e]/12 hover:bg-[#3f7d4e]/20 text-[#3f7d4e]'
+                  }`}
+                >
+                  {c.first_name}
+                </button>
+              );
+            })}
+          </div>
+
+          {onSendPostcard && (
+            <form onSubmit={handlePostcardSubmit} className="flex flex-1 min-w-[260px] max-w-xl items-center gap-2">
+              <input
+                type="text"
+                value={postcardNote}
+                onChange={(e) => setPostcardNote(e.target.value)}
+                placeholder="Write a cheerful cabin note to accompany your floral word..."
+                className="flex-1 px-3.5 py-2 rounded-full border border-black/10 bg-white/95 text-xs text-[#161616] outline-none focus:border-[#3f7d4e]"
+              />
+              <button
+                type="submit"
+                disabled={sendingPostcard}
+                className="px-4 py-2 rounded-full bg-[#3f7d4e] hover:bg-[#336640] text-white text-xs font-semibold whitespace-nowrap transition disabled:opacity-50"
+              >
+                {sendingPostcard ? 'Sending...' : 'Send Postcard'}
+              </button>
+            </form>
+          )}
+        </div>
+      )}
     </section>
   );
 }

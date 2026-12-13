@@ -7,7 +7,7 @@ const router = express.Router();
 
 router.use(auth);
 
-router.get('/', roleCheck(['admin', 'staff', 'doctor']), getMedicalRecords);
+router.get('/', roleCheck(['admin', 'staff', 'doctor', 'parent']), getMedicalRecords);
 router.post('/', roleCheck(['admin', 'staff', 'parent']), createOrUpdateMedicalRecord);
 router.put('/:id/review', roleCheck(['admin', 'doctor']), reviewMedicalRecord);
 

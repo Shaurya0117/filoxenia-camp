@@ -23,9 +23,10 @@ const scanQR = async (req, res) => {
     const { registration_code, event_type } = req.body; // event_type: 'arrival' or 'departure'
     const scanned_by = req.user.id;
 
+    const trimmedCode = String(registration_code || '').trim();
     // Find registration by QR code
     const registration = await prisma.registration.findUnique({
-      where: { registration_code },
+      where: { registration_code: trimmedCode },
       include: { camper: true, period: true }
     });
 
